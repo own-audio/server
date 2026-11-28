@@ -207,7 +207,7 @@ pub struct AlbumTrackMatch {
 
 /// The full detail for one recording, fetched by id at apply time so the
 /// server never trusts a client-supplied copy of search-result fields.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct RecordingDetail {
     pub mb_recording_id: String,
     pub title: String,
@@ -224,4 +224,18 @@ pub struct RecordingDetail {
     pub album_artist: Option<String>,
     #[serde(default)]
     pub mb_release_group_id: Option<String>,
+    /// Length, the release's and the release group's first dates, the work and its
+    /// composers, as on a candidate. `None` from a metadata service older than 2026-11-28.
+    #[serde(default)]
+    pub duration_ms: Option<u64>,
+    #[serde(default)]
+    pub release_date: Option<String>,
+    #[serde(default)]
+    pub first_release_date: Option<String>,
+    #[serde(default)]
+    pub work: Option<String>,
+    #[serde(default)]
+    pub mb_work_id: Option<String>,
+    #[serde(default)]
+    pub composer: Option<String>,
 }

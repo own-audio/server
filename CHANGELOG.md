@@ -75,6 +75,21 @@ semver. Each release states the **API contract revision** it serves
 
 ### Fixed
 
+- Identify: of the recordings AcoustID links to one sound, the one the file's title names is
+  taken, then the one closest in length, not simply the first. Slayer's "Sick Boy" was proposed
+  as "I Hate You", which AcoustID keeps on the same fingerprint.
+- Identify: a recording AcoustID names gets its year, length, work and composer from
+  music-metadata itself (2026-11-28 or later). Until now it had no year unless a search found
+  it on the same release (Jagged Little Pill's "Mary Jane" had none).
+- Identify: a candidate with no length in MusicBrainz counts half for length, instead of
+  having length left out. A 2025 live take with no length beat the studio recording of "Mary
+  Jane's Last Dance", 7 s off.
+- Identify: an album named "… (live)", "(acoustic)", "(unplugged)", "(demos)", "(remixes)" or
+  "(instrumental)" is another album, not an edition of the one without it. Kryl's live
+  "Bratříčku, zavírej vrátka! (live)" was a sure match to the studio album.
+- Identify: accepting a song on an edition ("21 (Deluxe Edition) (Bonus CD)") keeps its track
+  and disc number with the album name. Track 4 of the bonus disc became track 13.
+
 - Accepting an identify proposal no longer replaces an album artist "Various Artists" with one
   performer's name.
 - Identify no longer proposes another song that only shares words with the file's title

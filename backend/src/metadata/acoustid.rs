@@ -29,11 +29,21 @@ pub struct AcoustId {
 }
 
 /// One AcoustID track: a score for how well the fingerprint matched it, and the
-/// MusicBrainz recordings linked to it (often one, sometimes a few versions).
+/// MusicBrainz recordings linked to it (often one, sometimes a few versions, and
+/// now and then other songs of the same record).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Match {
     pub score: f32,
-    pub recording_ids: Vec<String>,
+    pub recordings: Vec<Recording>,
+}
+
+/// A MusicBrainz recording as AcoustID names it, with the title and length that
+/// tell several apart.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Recording {
+    pub id: String,
+    pub title: Option<String>,
+    pub duration_ms: Option<u64>,
 }
 
 impl AcoustId {
@@ -76,7 +86,7 @@ impl AcoustId {
         let response = self
             .http
             .post(format!("{}/v2/lookup", self.base))
-            .form(&[("client", self.key.as_str()), ("duration", &duration), ("fingerprint", fingerprint), ("meta", "recordingids")])
+            .form(&[("client", self.key.as_str()), ("duration", &duration), ("fingerprint", fingerprint), ("meta", "recordings")])
             .send()
             .await?;
         let status = response.status();
@@ -111,12 +121,17 @@ struct ApiError {
 struct Result {
     score: f32,
     #[serde(default)]
-    recordings: Vec<Recording>,
+    recordings: Vec<RecordingAnswer>,
 }
 
 #[derive(Deserialize)]
-struct Recording {
+struct RecordingAnswer {
     id: String,
+    #[serde(default)]
+    title: Option<String>,
+    /// Seconds, with a fraction.
+    #[serde(default)]
+    duration: Option<f64>,
 }
 
 fn matches(answer: Answer) -> Vec<Match> {
@@ -127,7 +142,14 @@ fn matches(answer: Answer) -> Vec<Match> {
         .results
         .into_iter()
         .filter(|r| r.score >= MIN_SCORE && !r.recordings.is_empty())
-        .map(|r| Match { score: r.score, recording_ids: r.recordings.into_iter().map(|x| x.id).collect() })
+        .map(|r| Match {
+            score: r.score,
+            recordings: r
+                .recordings
+                .into_iter()
+                .map(|x| Recording { id: x.id, title: x.title, duration_ms: x.duration.map(|d| (d * 1000.0).round() as u64) })
+                .collect(),
+        })
         .collect();
     out.sort_by(|a, b| b.score.total_cmp(&a.score));
     out
@@ -142,15 +164,17 @@ mod tests {
         let answer: Answer = serde_json::from_str(
             r#"{"status":"ok","results":[
                 {"id":"a","score":0.62,"recordings":[{"id":"r2"}]},
-                {"id":"b","score":0.97,"recordings":[{"id":"r1"},{"id":"r1b"}]},
+                {"id":"b","score":0.97,"recordings":[{"id":"r1","title":"Sick Boy","duration":134.0},{"id":"r1b"}]},
                 {"id":"c","score":0.99},
                 {"id":"d","score":0.3,"recordings":[{"id":"r3"}]}]}"#,
         )
         .unwrap();
         let m = matches(answer);
         assert_eq!(m.len(), 2);
-        assert_eq!(m[0].recording_ids, vec!["r1", "r1b"]);
-        assert_eq!(m[1].recording_ids, vec!["r2"]);
+        let ids = |m: &Match| m.recordings.iter().map(|r| r.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&m[0]), vec!["r1", "r1b"]);
+        assert_eq!((m[0].recordings[0].title.as_deref(), m[0].recordings[0].duration_ms), (Some("Sick Boy"), Some(134_000)));
+        assert_eq!(ids(&m[1]), vec!["r2"]);
         let error: Answer = serde_json::from_str(r#"{"status":"error","error":{"code":4,"message":"invalid API key"}}"#).unwrap();
         assert!(matches(error).is_empty());
     }
@@ -185,7 +209,7 @@ mod tests {
         });
         let config = AcoustidConfig { api_key: Some("secret-key".into()), base_url: Some(format!("http://{addr}")), monthly_limit: None };
         let found = AcoustId::from_config(&config).unwrap().request("AQADtFKo", 245).await.unwrap();
-        assert_eq!(found, vec![Match { score: 0.93, recording_ids: vec!["rec".into()] }]);
+        assert_eq!(found, vec![Match { score: 0.93, recordings: vec![Recording { id: "rec".into(), ..Default::default() }] }]);
         let request = server.await.unwrap();
         let first_line = request.lines().next().unwrap();
         assert_eq!(first_line, "POST /v2/lookup HTTP/1.1");

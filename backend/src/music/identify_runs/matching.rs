@@ -9,6 +9,7 @@
 //! a reason to look first, not a guess to make.
 
 use crate::metadata::public::normalize;
+use crate::metadata::acoustid::Recording as AcoustRecording;
 use crate::metadata::{AlbumCandidate, MetadataCandidate, RecordingDetail};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -345,6 +346,28 @@ pub fn twin_proposal(file: &FileTrack, twins: &[(f32, &crate::db::identify::Twin
     })
 }
 
+/// Which of the recordings AcoustID links to one sound the file is: the one its
+/// title fits best, then the one closest in length. AcoustID keeps the songs of a
+/// split or a covers album together ("I Hate You" and "Sick Boy" for Slayer's
+/// Sick Boy), and its order says nothing about which is meant.
+pub fn pick_recording<'a>(file: &FileTrack, recordings: &'a [AcoustRecording]) -> Option<&'a AcoustRecording> {
+    let named = !super::names::is_generic_title(&file.title);
+    let title = |r: &AcoustRecording| match (named, r.title.as_deref()) {
+        (true, Some(t)) => dice(&title_key(&file.title), &title_key(t)),
+        _ => 0.0,
+    };
+    let off = |r: &AcoustRecording| match (file.duration_ms, r.duration_ms) {
+        (Some(a), Some(b)) => a.abs_diff(b),
+        _ => u64::MAX,
+    };
+    // Ties keep AcoustID's order.
+    recordings
+        .iter()
+        .enumerate()
+        .max_by(|(i, a), (j, b)| title(a).total_cmp(&title(b)).then(off(b).cmp(&off(a))).then(j.cmp(i)))
+        .map(|(_, r)| r)
+}
+
 /// The proposal for a song AcoustID recognised by its sound: the recording it
 /// named, on the release our source prefers for it. Always reviewed — the sound
 /// says which recording, not which of its albums the file is from. On another
@@ -368,9 +391,12 @@ pub fn sound_proposal(file: &FileTrack, recording: RecordingDetail, found: Optio
 pub fn chosen(recording: RecordingDetail, found: Option<&MetadataCandidate>) -> ProposedTrack {
     let found = found.filter(|c| c.mb_recording_id == recording.mb_recording_id);
     // The release date only when the search found it on the same release.
-    let release_date = found
-        .filter(|c| c.mb_release_id.is_some() && c.mb_release_id == recording.mb_release_id)
-        .and_then(|c| c.release_date.clone());
+    let release_date = recording.release_date.clone().or_else(|| {
+        found
+            .filter(|c| c.mb_release_id.is_some() && c.mb_release_id == recording.mb_release_id)
+            .and_then(|c| c.release_date.clone())
+    });
+    let year = release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok()).or_else(|| found.and_then(|c| c.year));
     ProposedTrack {
         mb_recording_id: recording.mb_recording_id,
         title: recording.title,
@@ -382,14 +408,14 @@ pub fn chosen(recording: RecordingDetail, found: Option<&MetadataCandidate>) -> 
         mb_release_group_id: recording.mb_release_group_id,
         track_number: recording.track_number,
         disc_number: None,
-        year: found.and_then(|c| c.year),
-        length_ms: found.and_then(|c| c.duration_ms),
+        year,
+        length_ms: recording.duration_ms.or_else(|| found.and_then(|c| c.duration_ms)),
         score: 100,
         release_date,
-        first_release_date: found.and_then(|c| c.first_release_date.clone()),
-        work: found.and_then(|c| c.work.clone()),
-        mb_work_id: found.and_then(|c| c.mb_work_id.clone()),
-        composer: found.and_then(|c| c.composer.clone()),
+        first_release_date: recording.first_release_date.or_else(|| found.and_then(|c| c.first_release_date.clone())),
+        work: recording.work.or_else(|| found.and_then(|c| c.work.clone())),
+        mb_work_id: recording.mb_work_id.or_else(|| found.and_then(|c| c.mb_work_id.clone())),
+        composer: recording.composer.or_else(|| found.and_then(|c| c.composer.clone())),
     }
 }
 
@@ -416,7 +442,17 @@ fn same_artist(a: &str, b: &str) -> bool {
 /// "(Remastered)" or "[Deluxe]" are set aside.
 fn same_title(a: &str, b: &str) -> bool {
     let (x, y) = (cut(a), cut(b));
-    !x.is_empty() && x == y
+    !x.is_empty() && x == y && version(a) == version(b)
+}
+
+/// What a bracketed suffix says about the recordings, as against an edition of
+/// the same ones: "Bratříčku, zavírej vrátka! (live)" is another album than
+/// "Bratříčku, zavírej vrátka", "The Fall [Deluxe Edition]" is not.
+fn version(t: &str) -> Option<&'static str> {
+    const MARKERS: &[&str] =
+        &["live", "acoustic", "unplugged", "demo", "demos", "remix", "remixes", "remixed", "instrumental", "karaoke"];
+    let suffix = normalize(&t[t.find(['(', '['])?..]);
+    suffix.split(|c: char| !c.is_alphanumeric()).find_map(|w| MARKERS.iter().find(|m| **m == w).copied())
 }
 
 fn cut(t: &str) -> String {
@@ -438,12 +474,15 @@ const FIT_MARGIN: f32 = 0.02;
 /// How well a candidate fits the file, 0–1, weighted as Picard weighs a track
 /// (`metadata-inspiration-picard.md`): title 13, length 10 (linear to 30 s off),
 /// album 5, artist 4, and the track number 4 when the album is the file's. A
-/// field either side lacks is left out. Another artist costs ×0.6, as in Picard.
+/// field either side lacks is left out, except a length only the file has. Another artist costs ×0.6, as in Picard.
 fn fit(file: &FileTrack, c: &MetadataCandidate) -> f32 {
     let mut sum = 13.0 * dice(&title_key(&file.title), &title_key(&c.title));
     let mut weight = 13.0;
-    if let (Some(a), Some(b)) = (file.duration_ms, c.duration_ms) {
-        sum += 10.0 * (1.0 - a.abs_diff(b) as f32 / 30_000.0).max(0.0);
+    // A length the candidate lacks counts half, as music-metadata scores it: left
+    // out, a live take MusicBrainz has no length for outscored the studio recording
+    // seven seconds off ("Mary Jane's Last Dance").
+    if let Some(a) = file.duration_ms {
+        sum += 10.0 * c.duration_ms.map_or(0.5, |b| (1.0 - a.abs_diff(b) as f32 / 30_000.0).max(0.0));
         weight += 10.0;
     }
     let mut same_album = false;
@@ -773,6 +812,7 @@ mod tests {
             track_number: Some(1),
             album_artist: None,
             mb_release_group_id: None,
+            ..Default::default()
         };
         let mut c = found(92, "The Freewheelin’ Bob Dylan", "rec");
         c.mb_release_id = Some("rel".into());
@@ -811,6 +851,49 @@ mod tests {
         // On no album to contradict it, it is still worth a look.
         f.album = None;
         assert_eq!(track_proposal(&f, &[other]).class, Class::Review);
+    }
+
+    #[test]
+    fn of_acoustids_recordings_the_one_the_file_names_is_picked() {
+        let rec = |id: &str, title: &str, secs: u64| AcoustRecording { id: id.into(), title: Some(title.into()), duration_ms: Some(secs * 1000) };
+        let both = [rec("hate", "I Hate You", 136), rec("sick", "Sick Boy", 134)];
+        let mut f = file(1, "10   Sick Boy");
+        f.duration_ms = Some(134_000);
+        assert_eq!(pick_recording(&f, &both).unwrap().id, "sick");
+        // "Track 01" says nothing: the length decides, then AcoustID's order.
+        f.title = "Track 01".into();
+        f.duration_ms = Some(136_500);
+        assert_eq!(pick_recording(&f, &both).unwrap().id, "hate");
+        f.duration_ms = None;
+        assert_eq!(pick_recording(&f, &both).unwrap().id, "hate");
+        assert!(pick_recording(&f, &[]).is_none());
+    }
+
+    #[test]
+    fn a_candidate_without_a_length_does_not_beat_one_a_little_off() {
+        let mut f = file(1, "Mary Jane's Last Dance");
+        f.artist = Some("Tom Petty and the Heartbreakers".into());
+        f.album = None;
+        f.duration_ms = Some(270_000);
+        let cand = |len: Option<u64>| {
+            let mut c = found(100, "x", "x");
+            c.title = "Mary Jane’s Last Dance".into();
+            c.artist = f.artist.clone();
+            c.duration_ms = len;
+            c
+        };
+        assert!(fit(&f, &cand(Some(263_000))) > fit(&f, &cand(None)));
+    }
+
+    #[test]
+    fn a_live_album_is_another_album_not_an_edition() {
+        assert!(!same_title("Bratříčku, zavírej vrátka! (live)", "Bratříčku, zavírej vrátka"));
+        assert!(!names_an_edition("Bratříčku, zavírej vrátka! (live)", "Bratříčku, zavírej vrátka"));
+        assert!(!same_title("MTV Unplugged [Unplugged]", "MTV Unplugged"));
+        assert!(same_title("Alive (Live)", "Alive (Live)"));
+        assert!(same_title("The Fall [Deluxe Edition]", "The Fall"));
+        // A word inside the title is no marker.
+        assert!(same_title("Live Through This (Deluxe)", "Live Through This"));
     }
 
     #[test]

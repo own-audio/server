@@ -497,7 +497,7 @@ async fn by_sound(
             }
         };
         let Some(best) = best else { continue };
-        let Some(recording_id) = best.recording_ids.first() else { continue };
+        let Some(recording_id) = matching::pick_recording(file, &best.recordings).map(|r| r.id.as_str()) else { continue };
         // Like AcoustID itself, what follows is a second chance: a source too slow
         // for it leaves the song unfound, and the run goes on.
         let recording = match source.recording(recording_id, None).await {
@@ -507,16 +507,21 @@ async fn by_sound(
                 continue;
             }
         };
-        // A search by what the recording is called gives its dates and album artist;
-        // without it the proposal still names the recording and its release.
-        let found = match source
-            .identify(Some(&recording.title), recording.artist.as_deref(), None, file.duration_ms, TRACK_CANDIDATES)
-            .await
-        {
-            Ok(found) => found.into_iter().find(|c| c.mb_recording_id == recording.mb_recording_id),
-            Err(e) => {
-                tracing::warn!(%track_id, "no dates for the recording AcoustID named: {e:#}");
-                None
+        // music-metadata says the recording's dates itself since 2026-11-28. From an
+        // older source a search by what the recording is called gives them; without it
+        // the proposal still names the recording and its release.
+        let found = if recording.first_release_date.is_some() {
+            None
+        } else {
+            match source
+                .identify(Some(&recording.title), recording.artist.as_deref(), None, file.duration_ms, TRACK_CANDIDATES)
+                .await
+            {
+                Ok(found) => found.into_iter().find(|c| c.mb_recording_id == recording.mb_recording_id),
+                Err(e) => {
+                    tracing::warn!(%track_id, "no dates for the recording AcoustID named: {e:#}");
+                    None
+                }
             }
         };
         let p = matching::sound_proposal(file, recording, found.as_ref(), best.score);
@@ -709,7 +714,10 @@ pub async fn accept(pool: &PgPool, user_id: Uuid, proposal_id: Uuid, mode: Write
         _ => false,
     };
     let album = if keep || edition || (fill && has(&track.album)) { track.album.as_deref() } else { proposed.album.as_deref().or(track.album.as_deref()) };
-    let track_number = if keep || (fill && track.track_number.is_some()) { track.track_number } else { proposed.track_number.or(track.track_number) };
+    // An edition keeps its numbering too: track 4 of a deluxe edition's bonus disc is
+    // not track 13 of the release MusicBrainz names.
+    let track_number =
+        if keep || edition || (fill && track.track_number.is_some()) { track.track_number } else { proposed.track_number.or(track.track_number) };
     // A compilation's "Various Artists" is never replaced by one performer's name.
     let keep_album_artist = keep || (fill && has(&track.album_artist)) || track.album_artist.as_deref().is_some_and(is_various);
     db::music::apply_musicbrainz_metadata(
@@ -730,7 +738,7 @@ pub async fn accept(pool: &PgPool, user_id: Uuid, proposal_id: Uuid, mode: Write
         None,
     )
     .await?;
-    let set_disc = !keep && proposed.disc_number.is_some() && !(fill && track.disc_number.is_some());
+    let set_disc = !keep && !edition && proposed.disc_number.is_some() && !(fill && track.disc_number.is_some());
     let set_dates = !keep && (proposed.release_date.is_some() || proposed.first_release_date.is_some());
     // The composer is the recording's, whatever album the song stays on.
     let composer = proposed.composer.as_deref().filter(|c| !c.trim().is_empty());

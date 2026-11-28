@@ -267,6 +267,7 @@ impl MusicBrainz {
             track_number,
             album_artist: release.as_ref().and_then(|r| credit_name(&r.artist_credit)),
             mb_release_group_id: release.as_ref().and_then(|r| r.release_group.as_ref().map(|g| g.id.clone())),
+            ..Default::default()
         })
     }
 }
