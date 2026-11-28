@@ -70,6 +70,14 @@ pub struct ProposedTrack {
     pub release_date: Option<String>,
     #[serde(default)]
     pub first_release_date: Option<String>,
+    /// The work and its composers: accepting credits them as composers where the
+    /// song has none.
+    #[serde(default)]
+    pub work: Option<String>,
+    #[serde(default)]
+    pub mb_work_id: Option<String>,
+    #[serde(default)]
+    pub composer: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -190,6 +198,9 @@ pub fn album_proposals(
                 score: 100,
                 release_date: c.release_date.clone(),
                 first_release_date: c.first_release_date.clone(),
+                work: m.work.clone(),
+                mb_work_id: m.mb_work_id.clone(),
+                composer: m.composer.clone(),
             }),
             keep_album: album_differs,
         });
@@ -283,6 +294,9 @@ pub fn track_proposal(file: &FileTrack, found: &[MetadataCandidate]) -> Proposal
             score: top.score,
             release_date: top.release_date.clone(),
             first_release_date: top.first_release_date.clone(),
+            work: top.work.clone(),
+            mb_work_id: top.mb_work_id.clone(),
+            composer: top.composer.clone(),
         }),
         keep_album: album_differs,
     }
@@ -323,6 +337,9 @@ pub fn twin_proposal(file: &FileTrack, twins: &[(f32, &crate::db::identify::Twin
             score: (best_score * 100.0).round() as u8,
             release_date: None,
             first_release_date: None,
+            work: None,
+            mb_work_id: None,
+            composer: None,
         }),
         keep_album,
     })
@@ -370,6 +387,9 @@ pub fn chosen(recording: RecordingDetail, found: Option<&MetadataCandidate>) -> 
         score: 100,
         release_date,
         first_release_date: found.and_then(|c| c.first_release_date.clone()),
+        work: found.and_then(|c| c.work.clone()),
+        mb_work_id: found.and_then(|c| c.mb_work_id.clone()),
+        composer: found.and_then(|c| c.composer.clone()),
     }
 }
 
@@ -520,6 +540,9 @@ mod tests {
                         disc: d as i32 + 1,
                         position: p,
                         duration_ms: None,
+                        work: None,
+                        mb_work_id: None,
+                        composer: None,
                     });
                 }
                 index += 1;
@@ -625,6 +648,9 @@ mod tests {
             mb_release_group_id: None,
             release_date: None,
             first_release_date: None,
+            work: None,
+            mb_work_id: None,
+            composer: None,
         }
     }
 

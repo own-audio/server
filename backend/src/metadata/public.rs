@@ -438,6 +438,11 @@ impl Recording {
             mb_release_group_id: release.and_then(|r| r.release_group.as_ref()).map(|g| g.id.clone()),
             release_date: release.and_then(|r| r.date.clone()).filter(|d| !d.is_empty()),
             first_release_date: self.first_release_date.filter(|d| !d.is_empty()),
+            // musicbrainz.org's search has no work relationships, and a lookup per
+            // recording at one request a second would cost a run hours.
+            work: None,
+            mb_work_id: None,
+            composer: None,
         }
     }
 }
@@ -798,6 +803,9 @@ fn match_tracks(requested: &[AlbumTrackQuery], listed: &[ListedTrack]) -> Vec<Al
                 disc: l.disc,
                 position: l.position,
                 duration_ms: l.length.map(|v| v as u64),
+                work: None,
+                mb_work_id: None,
+                composer: None,
             },
         );
     }

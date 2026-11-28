@@ -4788,6 +4788,12 @@
               "null"
             ]
           },
+          "composer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "cover_art_url": {
             "description": "Not verified with a HEAD request — a speculative Cover Art Archive\nURL built from `mb_release_id`. May 404; the client should treat it\nas best-effort. [`musicbrainz::get_cover_art_url`] does the real\ncheck, used only for the single release chosen at apply time.",
             "type": [
@@ -4836,6 +4842,12 @@
               "null"
             ]
           },
+          "mb_work_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "release_date": {
             "type": [
               "string",
@@ -4854,6 +4866,13 @@
             "format": "int32",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "work": {
+            "description": "The work performed (the whole work for a part: a symphony for its movement) and its\ncomposers, \"; \"-separated. `None` from a source older than 2026-11-28.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -10071,6 +10090,12 @@
               "null"
             ]
           },
+          "composer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "disc_number": {
             "format": "int32",
             "type": [
@@ -10113,6 +10138,12 @@
               "null"
             ]
           },
+          "mb_work_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "release_date": {
             "description": "The release's date and its release group's first (\"1963-05-27\" for a 2014\nreissue of Freewheelin'), as MusicBrainz writes partial dates. Accepting\nfills the album's and the release group's where nobody set them by hand.",
             "type": [
@@ -10133,6 +10164,13 @@
             "format": "int32",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "work": {
+            "description": "The work and its composers: accepting credits them as composers where the\nsong has none.",
+            "type": [
+              "string",
               "null"
             ]
           },

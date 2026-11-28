@@ -18717,6 +18717,25 @@
               "string",
               "null"
             ]
+          },
+          "work": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The work performed (the whole work for a part: a symphony for its movement) and its\ncomposers, \"; \"-separated. `None` from a source older than 2026-11-28."
+          },
+          "mb_work_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "composer": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

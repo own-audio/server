@@ -50,6 +50,12 @@ semver. Each release states the **API contract revision** it serves
   all" instead of 35, for no song gained.
 - For such a song a weak text match no longer keeps AcoustID out: when the sound is sure (score
   0.8 or more), its recording replaces the weak match ("Aegis" for a file of Alanis Morissette's).
+- Identify credits composers. A recording's work (the whole work for a part: the symphony for
+  its movement) and its composers come with each candidate and proposal (`work`, `mb_work_id`,
+  `composer`; v1 revision 30, v2 revision 22), from the metadata service; accepting credits them
+  as the song's composers where it has none — tags never write one, so a composer already there
+  is someone's and stays. musicbrainz.org's search has no work relationships: with it as the
+  source there are none yet.
 - A folder of untagged songs is one identify group (named after the folder). When its songs
   are found one by one — by AcoustID, a twin or their names — and at least half share an artist
   and one release, they are put on that release together, still for review. Folders where any

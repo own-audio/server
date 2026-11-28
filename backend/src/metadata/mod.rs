@@ -150,6 +150,14 @@ pub struct MetadataCandidate {
     pub release_date: Option<String>,
     #[serde(default)]
     pub first_release_date: Option<String>,
+    /// The work performed (the whole work for a part: a symphony for its movement) and its
+    /// composers, "; "-separated. `None` from a source older than 2026-11-28.
+    #[serde(default)]
+    pub work: Option<String>,
+    #[serde(default)]
+    pub mb_work_id: Option<String>,
+    #[serde(default)]
+    pub composer: Option<String>,
 }
 
 /// One album a group of tracks could be, from the metadata service's
@@ -187,6 +195,14 @@ pub struct AlbumTrackMatch {
     pub disc: i32,
     pub position: i32,
     pub duration_ms: Option<u64>,
+    /// The work performed (the whole work for a part: a symphony for its movement) and its
+    /// composers, "; "-separated. `None` from a source older than 2026-11-28.
+    #[serde(default)]
+    pub work: Option<String>,
+    #[serde(default)]
+    pub mb_work_id: Option<String>,
+    #[serde(default)]
+    pub composer: Option<String>,
 }
 
 /// The full detail for one recording, fetched by id at apply time so the

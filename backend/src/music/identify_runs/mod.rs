@@ -732,7 +732,9 @@ pub async fn accept(pool: &PgPool, user_id: Uuid, proposal_id: Uuid, mode: Write
     .await?;
     let set_disc = !keep && proposed.disc_number.is_some() && !(fill && track.disc_number.is_some());
     let set_dates = !keep && (proposed.release_date.is_some() || proposed.first_release_date.is_some());
-    if set_disc || set_dates {
+    // The composer is the recording's, whatever album the song stays on.
+    let composer = proposed.composer.as_deref().filter(|c| !c.trim().is_empty());
+    if set_disc || set_dates || composer.is_some() {
         // In the run's batch, so the history has it and a revert's undo of it is no change.
         let mut tx = pool.begin().await?;
         db::edits::mark(&mut tx, &db::edits::Edit::in_batch(user_id, "run", p.run_id)).await?;
@@ -748,6 +750,9 @@ pub async fn accept(pool: &PgPool, user_id: Uuid, proposal_id: Uuid, mode: Write
                 fill,
             )
             .await?;
+        }
+        if let Some(names) = composer {
+            db::identify::add_composers(&mut tx, user_id, track.id, names).await?;
         }
         tx.commit().await?;
     }

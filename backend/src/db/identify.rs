@@ -618,3 +618,48 @@ pub async fn fingerprints(pool: &PgPool, track_ids: &[Uuid]) -> anyhow::Result<V
     .await
     .context("db: track fingerprints")
 }
+
+/// Composers an identify found, credited where the song has no composer. Tags
+/// never write one, so any composer credit there is someone's choice and stays.
+/// `names` is "; "-separated, as the source gives it.
+pub async fn add_composers(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: Uuid,
+    track_id: Uuid,
+    names: &str,
+) -> anyhow::Result<()> {
+    let has: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM credits WHERE item_kind = 'track' AND item_id = $1 AND role = 'composer')",
+    )
+    .bind(track_id)
+    .fetch_one(&mut **tx)
+    .await
+    .context("db: track has a composer")?;
+    if has {
+        return Ok(());
+    }
+    let names: Vec<&str> = names.split(';').map(str::trim).filter(|n| !n.is_empty()).collect();
+    for (position, name) in names.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO credits (contributor_id, item_kind, item_id, role, position, source)
+             SELECT music_contributor(music_owner_family($1), $2, NULL), 'track', $3, 'composer', $4, 'user'
+              WHERE music_owner_family($1) IS NOT NULL
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(user_id)
+        .bind(*name)
+        .bind(track_id)
+        .bind(position as i16)
+        .execute(&mut **tx)
+        .await
+        .context("db: credit a composer")?;
+    }
+    if !names.is_empty() {
+        sqlx::query("SELECT music_credit_joins('track', $1)")
+            .bind(track_id)
+            .execute(&mut **tx)
+            .await
+            .context("db: composer join phrases")?;
+    }
+    Ok(())
+}
