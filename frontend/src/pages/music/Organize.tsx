@@ -5,7 +5,7 @@
 // nothing is ever written to a file.
 import { useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, History, ImageUp, Loader2, Pause, Pencil, Play, Search, Undo2, X } from "lucide-react";
+import { AudioLines, Check, History, ImageUp, Loader2, Pause, Pencil, Play, Search, Undo2, X } from "lucide-react";
 import {
   EDITABLE,
   applyRelease,
@@ -29,6 +29,7 @@ import {
   type RecordingCandidate,
   type RecordingRelease,
   recordingReleases,
+  soundRecordings,
   type ReleaseCandidate,
   type TrackFields,
 } from "../../api/organize";
@@ -650,6 +651,9 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
   const [link, setLink] = useState("");
   const [open, setOpen] = useState<RecordingCandidate | null>(null);
   const [lastAlbum, setLastAlbum] = useState("");
+  const { features } = useServerFeatures();
+  // What the list shows: the last search by words, or the last match by sound.
+  const [results, setResults] = useState<{ items: RecordingCandidate[]; bySound: boolean } | null>(null);
   const search = useMutation({
     mutationFn: () => {
       setLastAlbum(album.trim());
@@ -661,19 +665,34 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
         year: year.trim() && Number.isInteger(y) ? y : undefined,
       });
     },
+    onSuccess: (items) => { setResults({ items, bySound: false }); setOpen(null); },
     onError: (e) => toast.error(errorText(e, t("music.organize.mb.failed"))),
+  });
+  const sound = useMutation({
+    mutationFn: () => soundRecordings(song.id),
+    onSuccess: (items) => { setResults({ items, bySound: true }); setOpen(null); },
+    onError: (e) => {
+      const body = (e as { response?: { data?: unknown } })?.response?.data;
+      const noPrint = JSON.stringify(body ?? {}).includes("no_fingerprint");
+      toast.error(noPrint ? t("music.organize.mb.noFingerprint") : errorText(e, t("music.organize.mb.failed")));
+    },
   });
   const apply = useMutation({
     mutationFn: (c: { recording: string; release?: string | null }) => identifyTrack(song.id, c.recording, c.release),
     onSuccess: () => { toast.success(t("music.organize.mb.identified")); setOpen(null); onApplied(); },
     onError: (e) => toast.error(errorText(e, t("music.organize.mb.failed"))),
   });
-  const found = search.data ?? [];
-  // The first is marked the best match when its length agrees with the song's,
-  // and its album with the one typed, if any.
+  const found = results?.items ?? [];
+  const bySound = results?.bySound ?? false;
+  // The first is marked the best match when it fits well (70 % or more), its length
+  // agrees with the song's, and its album with the one typed, if any.
   const close = (c: RecordingCandidate) => { const d = lengthOff(song, c); return d !== null && Math.abs(d) <= 3; };
-  const albumFits = (c: RecordingCandidate) => !lastAlbum || sameAlbum(lastAlbum, c.album ?? "");
-  const best = found.length > 0 && close(found[0]) && albumFits(found[0]) ? found[0] : null;
+  const albumFits = (c: RecordingCandidate) => bySound || !lastAlbum || sameAlbum(lastAlbum, c.album ?? "");
+  const best = found.length > 0 && (found[0].match_percent ?? 100) >= 70 && close(found[0]) && albumFits(found[0]) ? found[0] : null;
+  // A search whose best is under 30 % found nothing worth taking.
+  const top = Math.max(0, ...found.map((c) => c.match_percent ?? 0));
+  const weak = results !== null && !bySound && (found.length === 0 || top < 30);
+  const canSound = !!features.identify_by_sound;
   const songCover = song.has_cover ? `/api/v1/music/tracks/${song.id}/cover` : null;
   return (
     <div className="space-y-3">
@@ -687,16 +706,35 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
           <div className="w-24"><Input className="h-9" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value)} placeholder={t("music.organize.col.year")} aria-label={t("music.organize.col.year")} /></div>
           {song.duration_secs ? <span className="text-xs text-muted">{t("music.organize.mb.lengthAuto", { length: clock(song.duration_secs) })}</span> : null}
         </div>
-        <Button type="submit" size="sm" variant="secondary" icon={<Search className="h-4 w-4" />} loading={search.isPending} disabled={!title.trim() && !artist.trim() && !album.trim()}>
-          {t("music.organize.mb.search")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {/* The panel's main action: the one button that should catch the eye. */}
+          <Button type="submit" icon={<Search className="h-4 w-4" />} loading={search.isPending} disabled={!title.trim() && !artist.trim() && !album.trim()}>
+            {t("music.organize.mb.search")}
+          </Button>
+          {canSound && (
+            <Button type="button" variant="secondary" icon={<AudioLines className="h-4 w-4" />} loading={sound.isPending}
+              title={t("music.organize.mb.bySoundHint")} onClick={() => sound.mutate()}>
+              {t("music.organize.mb.bySound")}
+            </Button>
+          )}
+        </div>
         <p className="text-xs text-muted">{t("music.organize.mb.ownWords")}</p>
       </form>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (link.trim()) apply.mutate({ recording: link.trim() }); }}>
         <div className="flex-1"><Input className="h-9" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("music.organize.mb.link")} aria-label={t("music.organize.mb.link")} /></div>
         <Button type="submit" size="sm" variant="secondary" disabled={!link.trim()}>{t("music.organize.mb.use")}</Button>
       </form>
-      {search.data && search.data.length === 0 && <p className="text-xs text-muted">{t("music.organize.mb.nothing")}</p>}
+      {weak && (
+        <div className="rounded-card border border-warning/40 bg-warning/10 p-2 text-xs">
+          <p>{found.length === 0 ? t("music.organize.mb.nothing") : canSound ? t("music.organize.mb.lowMatch", { percent: top }) : t("music.organize.mb.lowMatchNoSound", { percent: top })}</p>
+          {canSound && (
+            <Button type="button" size="sm" className="mt-2" icon={<AudioLines className="h-4 w-4" />} loading={sound.isPending} onClick={() => sound.mutate()}>
+              {t("music.organize.mb.bySound")}
+            </Button>
+          )}
+        </div>
+      )}
+      {bySound && <p className="text-xs font-medium">{found.length === 0 ? t("music.organize.mb.nothingSound") : t("music.organize.mb.soundResults")}</p>}
       <ul className="space-y-1">
         {found.map((c) => {
           const off = lengthOff(song, c);
@@ -708,6 +746,13 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate">{c.title}</span>
+                    {c.match_percent != null && (
+                      <span title={t("music.organize.mb.percentHint")}
+                        className={cn("shrink-0 rounded px-1 text-xs font-medium tabular-nums",
+                          c.match_percent >= 80 ? "bg-success/15 text-success-text" : c.match_percent < 50 ? "bg-warning/15 text-warning" : "bg-bg-alt text-muted")}>
+                        {t("music.organize.mb.percent", { percent: c.match_percent })}
+                      </span>
+                    )}
                     {c === best && <Pill tone="accent">{t("music.organize.mb.best")}</Pill>}
                     {releaseKinds(c).map((k) => (
                       <Pill key={k} tone={k === "live" ? "warning" : "neutral"}>{KNOWN_KINDS.includes(k) ? tx(`music.organize.mb.type.${k}`) : k}</Pill>

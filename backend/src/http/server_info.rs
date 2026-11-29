@@ -92,6 +92,12 @@ pub fn features(state: &AppState) -> Map<String, Value> {
     // Revision 10: identify runs over a library, folder, album, playlist, artist
     // or selection, with proposals to accept (`/api/v2/identify/*`). Same source.
     features.insert("identify_library".into(), json!(cfg.metadata.is_some() || cfg.musicbrainz.enabled));
+    // Revision 30: one song recognised by its sound (`POST /api/v2/tracks/{id}/identity/sound`),
+    // when the operator set an AcoustID key.
+    features.insert(
+        "identify_by_sound".into(),
+        json!((cfg.metadata.is_some() || cfg.musicbrainz.enabled) && crate::metadata::acoustid::AcoustId::from_config(&cfg.acoustid).is_some()),
+    );
     // Revision 15: the metadata organizer and the edit history (`/api/v2/organize`,
     // `/api/v2/edits`). Its MusicBrainz side follows `music_identify`.
     features.insert("organizer".into(), json!(true));

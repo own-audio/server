@@ -18697,6 +18697,15 @@
             "type": "boolean",
             "description": "MusicBrainz lists the file's ISRC for this recording (asked with\n[`Identify::identify_hinted`]); older services leave it out."
           },
+          "match_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How well it fits the song, 0–100: the weights a run ranks by for a search\n(title, length, album, artist), AcoustID's own score for a match by sound.\nSet by this server, not the source (revision 22).",
+            "minimum": 0
+          },
           "release_type": {
             "type": [
               "string",

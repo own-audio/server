@@ -157,12 +157,20 @@ export interface RecordingCandidate {
   /** Album, Single, EP, Other; and Live, Compilation, … (revision 22). */
   release_type?: string | null;
   secondary_types?: string[];
+  /** How well it fits the song, 0–100 (revision 22). */
+  match_percent?: number | null;
   genre?: string | null;
   score: number;
 }
 
 export async function searchRecordings(trackId: string, words: { title?: string; artist?: string; album?: string; year?: number }): Promise<RecordingCandidate[]> {
   const { data } = await api.post<{ items: RecordingCandidate[] }>(`/tracks/${trackId}/identity/search`, words, v2);
+  return data.items;
+}
+
+/** One song recognised by its sound through AcoustID, best first (revision 22). */
+export async function soundRecordings(trackId: string): Promise<RecordingCandidate[]> {
+  const { data } = await api.post<{ items: RecordingCandidate[] }>(`/tracks/${trackId}/identity/sound`, {}, v2);
   return data.items;
 }
 

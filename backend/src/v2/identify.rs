@@ -852,6 +852,60 @@ pub async fn search_track(family: FamilyContext, State(state): State<AppState>, 
     Ok(Json(Candidates { items: search(&state, row.duration_secs, body).await? }))
 }
 
+/// Recognise one of your tracks by its sound: its fingerprint goes to AcoustID,
+/// which names the MusicBrainz recordings it matches, each with AcoustID's score as
+/// `match_percent`, best first (revision 22). For a song whose tags and names say
+/// nothing, or whose search found nothing convincing. `409 no_fingerprint` while the
+/// server has not fingerprinted the song yet; `501` without an AcoustID key.
+#[utoipa::path(post, path = "/tracks/{id}/identity/sound", tag = "identify", security(("bearer" = [])),
+    extensions(("x-permission" = json!("owner"))),
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = Candidates),
+        (status = 403, description = "Not the track's owner", body = crate::v2::problem::ProblemBody),
+        (status = 404, body = crate::v2::problem::ProblemBody),
+        (status = 409, description = "`no_fingerprint`: not fingerprinted yet", body = crate::v2::problem::ProblemBody),
+        (status = 501, description = "`feature_unavailable`: no AcoustID key", body = crate::v2::problem::ProblemBody)))]
+pub async fn sound_track(family: FamilyContext, State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Json<Candidates>, Problem> {
+    own_track(&state, &family, id).await?;
+    let Some(acoustid) = crate::metadata::acoustid::AcoustId::from_config(&state.config().acoustid) else {
+        return Err(crate::v2::account::unavailable("identify_by_sound", "this server has no AcoustID key"));
+    };
+    let source = source(&state)?;
+    let track = db::music::find_track_owned(state.db(), id, family.user_id).await?.ok_or_else(Problem::not_found)?;
+    let Some((_, fingerprint, duration)) = db::identify::fingerprints(state.db(), &[id]).await?.pop() else {
+        return Err(Problem::new(StatusCode::CONFLICT, "no_fingerprint").detail("the server has not fingerprinted this song yet"));
+    };
+    let file = matching::FileTrack {
+        id,
+        title: track.title.clone(),
+        artist: track.artist.clone(),
+        album: track.album.clone(),
+        track_number: track.track_number,
+        disc_number: None,
+        duration_ms: track.duration_secs.map(|s| s as u64 * 1000),
+        from_names: false,
+        isrc: None,
+        barcode: None,
+    };
+    let mut out: Vec<MetadataCandidate> = Vec::new();
+    for m in acoustid.lookup(state.db(), &fingerprint, duration).await?.into_iter().filter(|m| m.score >= 0.3).take(3) {
+        let percent = (m.score * 100.0).round().clamp(0.0, 100.0) as u8;
+        for r in matching::order_recordings(&file, &m.recordings).into_iter().take(4) {
+            if out.iter().any(|c| c.mb_recording_id == r.id) {
+                continue;
+            }
+            match source.recording(&r.id, None).await {
+                Ok(d) => out.push(matching::candidate_of(d, percent)),
+                Err(e) => tracing::warn!(%id, "recording AcoustID named could not be read: {e:#}"),
+            }
+        }
+        if out.len() >= 8 {
+            break;
+        }
+    }
+    Ok(Json(Candidates { items: out }))
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct RecordingReleases {
     /// Official first, then studio albums, then the earliest; at most 100.

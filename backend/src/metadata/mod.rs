@@ -240,6 +240,11 @@ pub struct MetadataCandidate {
     /// [`Identify::identify_hinted`]); older services leave it out.
     #[serde(default)]
     pub isrc_match: bool,
+    /// How well it fits the song, 0–100: the weights a run ranks by for a search
+    /// (title, length, album, artist), AcoustID's own score for a match by sound.
+    /// Set by this server, not the source (revision 22).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub match_percent: Option<u8>,
     /// The chosen release's group type (Album, Single, EP, Other) and secondary
     /// types (Live, Compilation, …), from a metadata service since 2026-11-29.
     #[serde(default)]
@@ -350,6 +355,11 @@ pub struct RecordingDetail {
     /// The disc of the chosen release the recording is on.
     #[serde(default)]
     pub disc_number: Option<i32>,
+    /// The chosen release's group type and secondary types (Live, Compilation, …).
+    #[serde(default)]
+    pub release_type: Option<String>,
+    #[serde(default)]
+    pub secondary_types: Vec<String>,
     /// Length, the release's and the release group's first dates, the work and its
     /// composers, as on a candidate. `None` from a metadata service older than 2026-11-28.
     #[serde(default)]

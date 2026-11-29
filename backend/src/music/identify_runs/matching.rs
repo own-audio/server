@@ -379,6 +379,11 @@ pub fn twin_proposal(file: &FileTrack, twins: &[(f32, &crate::db::identify::Twin
 /// split or a covers album together ("I Hate You" and "Sick Boy" for Slayer's
 /// Sick Boy), and its order says nothing about which is meant.
 pub fn pick_recording<'a>(file: &FileTrack, recordings: &'a [AcoustRecording]) -> Option<&'a AcoustRecording> {
+    order_recordings(file, recordings).into_iter().next()
+}
+
+/// AcoustID's recordings for one sound in [`pick_recording`]'s order, best first.
+pub fn order_recordings<'a>(file: &FileTrack, recordings: &'a [AcoustRecording]) -> Vec<&'a AcoustRecording> {
     let named = !super::names::is_generic_title(&file.title);
     let title = |r: &AcoustRecording| match (named, r.title.as_deref()) {
         (true, Some(t)) => dice(&title_key(&file.title), &title_key(t)),
@@ -388,12 +393,10 @@ pub fn pick_recording<'a>(file: &FileTrack, recordings: &'a [AcoustRecording]) -
         (Some(a), Some(b)) => a.abs_diff(b),
         _ => u64::MAX,
     };
-    // Ties keep AcoustID's order.
-    recordings
-        .iter()
-        .enumerate()
-        .max_by(|(i, a), (j, b)| title(a).total_cmp(&title(b)).then(off(b).cmp(&off(a))).then(j.cmp(i)))
-        .map(|(_, r)| r)
+    // Ties keep AcoustID's order (a stable sort).
+    let mut out: Vec<&AcoustRecording> = recordings.iter().collect();
+    out.sort_by(|a, b| title(b).total_cmp(&title(a)).then(off(a).cmp(&off(b))));
+    out
 }
 
 /// The proposal for a song AcoustID recognised by its sound: the recording it
@@ -580,8 +583,42 @@ pub fn rank_search(
         barcode: None,
     };
     let first_year = |c: &MetadataCandidate| c.first_release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok()).or(c.year);
+    for c in found.iter_mut() {
+        c.match_percent = Some((fit(&file, c) * 100.0).round().clamp(0.0, 100.0) as u8);
+    }
     let score = |c: &MetadataCandidate| fit(&file, c) + if year.is_some() && first_year(c) == year { 0.05 } else { 0.0 };
     found.sort_by(|a, b| score(b).total_cmp(&score(a)));
+}
+
+/// A recording looked up by id as a candidate, `percent` its match (AcoustID's
+/// score for a match by sound).
+pub fn candidate_of(d: RecordingDetail, percent: u8) -> MetadataCandidate {
+    MetadataCandidate {
+        year: d.release_date.as_deref().and_then(|x| x.get(..4)?.parse().ok()),
+        mb_recording_id: d.mb_recording_id,
+        title: d.title,
+        artist: d.artist,
+        mb_artist_id: d.mb_artist_id,
+        album: d.album,
+        mb_release_id: d.mb_release_id,
+        duration_ms: d.duration_ms,
+        genre: d.genre,
+        track_number: d.track_number,
+        cover_art_url: None,
+        score: 100,
+        isrc_match: false,
+        match_percent: Some(percent),
+        release_type: d.release_type,
+        secondary_types: d.secondary_types,
+        album_artist: d.album_artist,
+        mb_release_group_id: d.mb_release_group_id,
+        release_date: d.release_date,
+        first_release_date: d.first_release_date,
+        work: d.work,
+        mb_work_id: d.mb_work_id,
+        composer: d.composer,
+        mb_composer_id: d.mb_composer_id,
+    }
 }
 
 fn title_key(t: &str) -> String {
@@ -795,6 +832,7 @@ mod tests {
             composer: None,
             mb_composer_id: None,
             isrc_match: false,
+            match_percent: None,
             release_type: None,
             secondary_types: vec![],
         }

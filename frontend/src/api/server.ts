@@ -23,6 +23,8 @@ export interface ServerFeatures {
   music_identify: boolean;
   /** Revision 10: identify runs over a library, folder or album (`/api/v2/identify`). */
   identify_library: boolean;
+  /** One song recognised by its sound through AcoustID (revision 30); absent before. */
+  identify_by_sound?: boolean;
   /** Revision 15: the metadata organizer and edit history. */
   organizer: boolean;
   podcast_discovery: boolean;

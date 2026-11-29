@@ -105,6 +105,14 @@ semver. Each release states the **API contract revision** it serves
   (Target Exclusive Deluxe Edition)") keeps its name. v2 (revision 22):
   `GET /identify/recordings/{recording}/releases`.
 - Organizer: the field for a musicbrainz.org link sits under Search MusicBrainz, not under the results.
+- Organizer: every MusicBrainz candidate shows how well it fits the song in percent (title,
+  length, album and artist, weighted as a run ranks them), and "Best match" needs 70 % or more.
+  When the best is under 30 %, or nothing is found, the panel says so and offers "Recognise by
+  sound": the song's fingerprint goes to AcoustID, and the recordings it names come back with
+  AcoustID's score. The button is there on every song when the server has an AcoustID key.
+  Search MusicBrainz is the panel's main button now. v2 (revision 22):
+  `POST /tracks/{id}/identity/sound` and `match_percent` on candidates; v1 (revision 30):
+  `features.identify_by_sound`.
 
 ### Fixed
 

@@ -1213,6 +1213,8 @@ export interface MessageParams {
   "music.organize.mb.applied": { "count": number };
   "music.organize.mb.applyRelease": { "count": number };
   "music.organize.mb.best": undefined;
+  "music.organize.mb.bySound": undefined;
+  "music.organize.mb.bySoundHint": undefined;
   "music.organize.mb.cover": undefined;
   "music.organize.mb.failed": undefined;
   "music.organize.mb.fetchCover": undefined;
@@ -1222,12 +1224,18 @@ export interface MessageParams {
   "music.organize.mb.lengthAuto": { "length": string | number };
   "music.organize.mb.libraryOnly": undefined;
   "music.organize.mb.link": undefined;
+  "music.organize.mb.lowMatch": { "percent": string | number };
+  "music.organize.mb.lowMatchNoSound": { "percent": string | number };
   "music.organize.mb.manyHint": { "count": number };
   "music.organize.mb.matchesFile": undefined;
+  "music.organize.mb.noFingerprint": undefined;
   "music.organize.mb.nothing": undefined;
+  "music.organize.mb.nothingSound": undefined;
   "music.organize.mb.now": undefined;
   "music.organize.mb.openMb": undefined;
   "music.organize.mb.ownWords": undefined;
+  "music.organize.mb.percent": { "percent": string | number };
+  "music.organize.mb.percentHint": undefined;
   "music.organize.mb.pick": undefined;
   "music.organize.mb.position": { "disc": string | number; "track": string | number };
   "music.organize.mb.releases": { "count": number };
@@ -1235,6 +1243,7 @@ export interface MessageParams {
   "music.organize.mb.search": undefined;
   "music.organize.mb.showAll": { "count": number };
   "music.organize.mb.skip": undefined;
+  "music.organize.mb.soundResults": undefined;
   "music.organize.mb.status.bootleg": undefined;
   "music.organize.mb.tooMany": undefined;
   "music.organize.mb.tracks": { "tracks": string | number; "matched": string | number };

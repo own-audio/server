@@ -5116,6 +5116,105 @@
     "it": "Bootleg",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.organize.mb.bySound": {
+    "en": "Recognise by sound",
+    "cs": "Rozpoznat podle zvuku",
+    "sk": "Rozpoznať podľa zvuku",
+    "hu": "Felismerés hang alapján",
+    "de": "Am Klang erkennen",
+    "fr": "Reconnaître au son",
+    "es": "Reconocer por el sonido",
+    "it": "Riconosci dal suono",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.bySoundHint": {
+    "en": "Sends the song's acoustic fingerprint to AcoustID. The sound and the file stay on the server.",
+    "cs": "Pošle akustický otisk skladby do AcoustID. Zvuk ani soubor server neopustí.",
+    "sk": "Pošle akustický odtlačok skladby do AcoustID. Zvuk ani súbor server neopustia.",
+    "hu": "A dal akusztikus ujjlenyomatát elküldi az AcoustID-nak. A hang és a fájl a szerveren marad.",
+    "de": "Sendet den akustischen Fingerabdruck an AcoustID. Klang und Datei bleiben auf dem Server.",
+    "fr": "Envoie l'empreinte acoustique du morceau à AcoustID. Le son et le fichier restent sur le serveur.",
+    "es": "Envía la huella acústica de la canción a AcoustID. El sonido y el archivo se quedan en el servidor.",
+    "it": "Invia l'impronta acustica del brano ad AcoustID. Il suono e il file restano sul server.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.lowMatch": {
+    "en": "{percent}% at best: none of these fits well. Try recognising the song by its sound.",
+    "cs": "Nejvýš {percent} %: žádná možnost nesedí dobře. Zkus skladbu rozpoznat podle zvuku.",
+    "sk": "Najviac {percent} %: žiadna možnosť nesedí dobre. Skús skladbu rozpoznať podľa zvuku.",
+    "hu": "Legfeljebb {percent}%: egyik sem illik jól. Próbáld meg hang alapján felismerni a dalt.",
+    "de": "Höchstens {percent} %: Nichts passt gut. Versuche, den Titel am Klang zu erkennen.",
+    "fr": "{percent} % au mieux : rien ne correspond bien. Essayez de reconnaître le morceau au son.",
+    "es": "{percent} % como mucho: ninguna encaja bien. Prueba a reconocer la canción por el sonido.",
+    "it": "Al massimo {percent}%: nessuna corrisponde bene. Prova a riconoscere il brano dal suono.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.lowMatchNoSound": {
+    "en": "{percent}% at best: none of these fits well. Correct the words, or paste a link from musicbrainz.org.",
+    "cs": "Nejvýš {percent} %: žádná možnost nesedí dobře. Oprav slova, nebo vlož odkaz z musicbrainz.org.",
+    "sk": "Najviac {percent} %: žiadna možnosť nesedí dobre. Oprav slová alebo vlož odkaz z musicbrainz.org.",
+    "hu": "Legfeljebb {percent}%: egyik sem illik jól. Javítsd a szavakat, vagy illessz be egy musicbrainz.org-linket.",
+    "de": "Höchstens {percent} %: Nichts passt gut. Korrigiere die Wörter oder füge einen Link von musicbrainz.org ein.",
+    "fr": "{percent} % au mieux : rien ne correspond bien. Corrigez les mots ou collez un lien de musicbrainz.org.",
+    "es": "{percent} % como mucho: ninguna encaja bien. Corrige las palabras o pega un enlace de musicbrainz.org.",
+    "it": "Al massimo {percent}%: nessuna corrisponde bene. Correggi le parole o incolla un link da musicbrainz.org.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.soundResults": {
+    "en": "Recognised by sound (AcoustID)",
+    "cs": "Rozpoznáno podle zvuku (AcoustID)",
+    "sk": "Rozpoznané podľa zvuku (AcoustID)",
+    "hu": "Hang alapján felismerve (AcoustID)",
+    "de": "Am Klang erkannt (AcoustID)",
+    "fr": "Reconnu au son (AcoustID)",
+    "es": "Reconocido por el sonido (AcoustID)",
+    "it": "Riconosciuto dal suono (AcoustID)",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.nothingSound": {
+    "en": "AcoustID doesn't know this sound.",
+    "cs": "AcoustID tenhle zvuk nezná.",
+    "sk": "AcoustID tento zvuk nepozná.",
+    "hu": "Az AcoustID nem ismeri ezt a hangot.",
+    "de": "AcoustID kennt diesen Klang nicht.",
+    "fr": "AcoustID ne connaît pas ce son.",
+    "es": "AcoustID no conoce este sonido.",
+    "it": "AcoustID non conosce questo suono.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.noFingerprint": {
+    "en": "The song has no fingerprint yet. Try again in a few minutes.",
+    "cs": "Skladba ještě nemá otisk. Zkus to za pár minut.",
+    "sk": "Skladba ešte nemá odtlačok. Skús to o pár minút.",
+    "hu": "A dalnak még nincs ujjlenyomata. Próbáld újra pár perc múlva.",
+    "de": "Der Titel hat noch keinen Fingerabdruck. Versuche es in ein paar Minuten noch einmal.",
+    "fr": "Le morceau n'a pas encore d'empreinte. Réessayez dans quelques minutes.",
+    "es": "La canción aún no tiene huella. Vuelve a intentarlo en unos minutos.",
+    "it": "Il brano non ha ancora un'impronta. Riprova tra qualche minuto.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.percent": {
+    "en": "{percent}%",
+    "cs": "{percent} %",
+    "sk": "{percent} %",
+    "hu": "{percent}%",
+    "de": "{percent} %",
+    "fr": "{percent} %",
+    "es": "{percent} %",
+    "it": "{percent}%",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.percentHint": {
+    "en": "How well it fits your song: title, length, album and artist; for a match by sound, AcoustID's score.",
+    "cs": "Jak dobře sedí s tvou skladbou: název, délka, album a interpret; u rozpoznání podle zvuku skóre AcoustID.",
+    "sk": "Ako dobre sedí s tvojou skladbou: názov, dĺžka, album a interpret; pri rozpoznaní podľa zvuku skóre AcoustID.",
+    "hu": "Mennyire illik a dalodhoz: cím, hossz, album és előadó; hang alapján az AcoustID pontszáma.",
+    "de": "Wie gut es zu deinem Titel passt: Titel, Länge, Album und Interpret; beim Erkennen am Klang der Wert von AcoustID.",
+    "fr": "À quel point il correspond à votre morceau : titre, durée, album et artiste ; au son, le score d'AcoustID.",
+    "es": "Cuánto encaja con tu canción: título, duración, álbum e intérprete; por el sonido, la puntuación de AcoustID.",
+    "it": "Quanto corrisponde al tuo brano: titolo, durata, album e artista; dal suono, il punteggio di AcoustID.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.organize.mb.use": {
     "en": "Use",
     "cs": "Použít",

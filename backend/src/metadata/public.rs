@@ -436,6 +436,7 @@ impl Recording {
             cover_art_url: release.map(|r| front_cover_url(&r.id)),
             score,
             isrc_match: false,
+            match_percent: None,
             release_type: release.and_then(|r| r.release_group.as_ref()).and_then(|g| g.primary_type.clone()),
             secondary_types: release.and_then(|r| r.release_group.as_ref()).map(|g| g.secondary_types.clone()).unwrap_or_default(),
             album_artist: release.and_then(|r| credit_name(&r.artist_credit)),
