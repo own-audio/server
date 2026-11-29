@@ -104,6 +104,7 @@ semver. Each release states the **API contract revision** it serves
   Use applies that release, its disc too; an album the file names as an edition of it ("21
   (Target Exclusive Deluxe Edition)") keeps its name. v2 (revision 22):
   `GET /identify/recordings/{recording}/releases`.
+- Organizer: the field for a musicbrainz.org link sits under Search MusicBrainz, not under the results.
 
 ### Fixed
 

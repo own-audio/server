@@ -692,6 +692,10 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
         </Button>
         <p className="text-xs text-muted">{t("music.organize.mb.ownWords")}</p>
       </form>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (link.trim()) apply.mutate({ recording: link.trim() }); }}>
+        <div className="flex-1"><Input className="h-9" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("music.organize.mb.link")} aria-label={t("music.organize.mb.link")} /></div>
+        <Button type="submit" size="sm" variant="secondary" disabled={!link.trim()}>{t("music.organize.mb.use")}</Button>
+      </form>
       {search.data && search.data.length === 0 && <p className="text-xs text-muted">{t("music.organize.mb.nothing")}</p>}
       <ul className="space-y-1">
         {found.map((c) => {
@@ -728,10 +732,6 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
           );
         })}
       </ul>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (link.trim()) apply.mutate({ recording: link.trim() }); }}>
-        <div className="flex-1"><Input className="h-9" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("music.organize.mb.link")} aria-label={t("music.organize.mb.link")} /></div>
-        <Button type="submit" size="sm" variant="secondary" disabled={!link.trim()}>{t("music.organize.mb.use")}</Button>
-      </form>
     </div>
   );
 }
