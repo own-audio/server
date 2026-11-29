@@ -1214,6 +1214,8 @@
   "music.organize.mb.fetchCover": "Stáhnout obálku",
   "music.organize.mb.findHint": "Najdi, o kterou nahrávku a album jde. Poznat to správné pomůže délka a rok.",
   "music.organize.mb.findRelease": "Najít vydání",
+  "music.organize.mb.genericTitle": "„{title}“ není skutečný název: hledání najde jen jiné skladby se stejně obecným názvem. Rozpoznej skladbu podle zvuku, nebo napiš její skutečný název a interpreta.",
+  "music.organize.mb.genericTitleNoSound": "„{title}“ není skutečný název: hledání najde jen jiné skladby se stejně obecným názvem. Napiš její skutečný název a interpreta, nebo vlož odkaz z musicbrainz.org.",
   "music.organize.mb.identified": "Skladba identifikována",
   "music.organize.mb.lengthAuto": "Délka {length}, porovnává se automaticky",
   "music.organize.mb.libraryOnly": "Změní se jen knihovna, soubor zůstane, jak je.",

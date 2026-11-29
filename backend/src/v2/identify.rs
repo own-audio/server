@@ -714,11 +714,16 @@ pub struct TrackSearch {
 pub struct Candidates {
     /// Recordings, best first; the track's own length is part of the score.
     pub items: Vec<MetadataCandidate>,
+    /// The title searched names nothing ("Track 03", "Unknown"): without an artist
+    /// or album nothing was searched, and with one the title counted for nothing.
+    /// Recognising the song by its sound is the way (revision 22).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub generic_title: bool,
 }
 
 /// Search MusicBrainz for a track with the owner's words. The track's length
 /// is added from the library.
-async fn search(state: &AppState, duration_secs: Option<i32>, body: TrackSearch) -> Result<Vec<MetadataCandidate>, Problem> {
+async fn search(state: &AppState, duration_secs: Option<i32>, body: TrackSearch) -> Result<(Vec<MetadataCandidate>, bool), Problem> {
     let clean = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let (title, artist, album) = (clean(body.title), clean(body.artist), clean(body.album));
     if title.is_none() && artist.is_none() && album.is_none() {
@@ -727,6 +732,11 @@ async fn search(state: &AppState, duration_secs: Option<i32>, body: TrackSearch)
     }
     let duration_ms = duration_secs.filter(|s| *s > 0).map(|s| s as u64 * 1000);
     let limit = body.limit.unwrap_or(10).clamp(1, 25);
+    // "Track 03" alone finds every chapter called "Track 03", each a perfect fit.
+    let generic = title.as_deref().is_some_and(identify_runs::names::is_generic_title);
+    if generic && artist.is_none() && album.is_none() {
+        return Ok((Vec::new(), true));
+    }
     let mut found = source(state)?
         .identify(title.as_deref(), artist.as_deref(), album.as_deref(), duration_ms, limit)
         .await?;
@@ -734,7 +744,7 @@ async fn search(state: &AppState, duration_secs: Option<i32>, body: TrackSearch)
     if let Some(title) = title.as_deref() {
         matching::rank_search(title, artist.as_deref(), album.as_deref(), duration_ms, body.year, &mut found);
     }
-    Ok(found)
+    Ok((found, generic))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -770,7 +780,7 @@ fn parse_choice(c: &RecordingChoice) -> Result<(String, Option<String>), Problem
 pub async fn alternatives(family: FamilyContext, State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Json<Candidates>, Problem> {
     own_proposal(&state, &family, id).await?;
     let items = serde_json::from_value(db::identify::alternatives(state.db(), id).await?).unwrap_or_default();
-    Ok(Json(Candidates { items }))
+    Ok(Json(Candidates { items, generic_title: false }))
 }
 
 /// Search again for a proposal's track with the owner's words. What it finds
@@ -782,9 +792,9 @@ pub async fn alternatives(family: FamilyContext, State(state): State<AppState>, 
         (status = 404, body = crate::v2::problem::ProblemBody)))]
 pub async fn search_proposal(family: FamilyContext, State(state): State<AppState>, Path(id): Path<Uuid>, Json(body): Json<TrackSearch>) -> Result<Json<Candidates>, Problem> {
     let p = own_proposal(&state, &family, id).await?;
-    let items = search(&state, p.duration_secs, body).await?;
+    let (items, generic_title) = search(&state, p.duration_secs, body).await?;
     db::identify::set_alternatives(state.db(), id, &serde_json::to_value(&items).map_err(anyhow::Error::from)?).await?;
-    Ok(Json(Candidates { items }))
+    Ok(Json(Candidates { items, generic_title }))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -849,7 +859,8 @@ async fn own_track(state: &AppState, family: &FamilyContext, id: Uuid) -> Result
         (status = 404, body = crate::v2::problem::ProblemBody)))]
 pub async fn search_track(family: FamilyContext, State(state): State<AppState>, Path(id): Path<Uuid>, Json(body): Json<TrackSearch>) -> Result<Json<Candidates>, Problem> {
     let row = own_track(&state, &family, id).await?;
-    Ok(Json(Candidates { items: search(&state, row.duration_secs, body).await? }))
+    let (items, generic_title) = search(&state, row.duration_secs, body).await?;
+    Ok(Json(Candidates { items, generic_title }))
 }
 
 /// Recognise one of your tracks by its sound: its fingerprint goes to AcoustID,
@@ -903,7 +914,7 @@ pub async fn sound_track(family: FamilyContext, State(state): State<AppState>, P
             break;
         }
     }
-    Ok(Json(Candidates { items: out }))
+    Ok(Json(Candidates { items: out, generic_title: false }))
 }
 
 #[derive(Serialize, ToSchema)]

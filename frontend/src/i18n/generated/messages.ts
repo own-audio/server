@@ -1220,6 +1220,8 @@ export interface MessageParams {
   "music.organize.mb.fetchCover": undefined;
   "music.organize.mb.findHint": undefined;
   "music.organize.mb.findRelease": undefined;
+  "music.organize.mb.genericTitle": { "title": string | number };
+  "music.organize.mb.genericTitleNoSound": { "title": string | number };
   "music.organize.mb.identified": undefined;
   "music.organize.mb.lengthAuto": { "length": string | number };
   "music.organize.mb.libraryOnly": undefined;

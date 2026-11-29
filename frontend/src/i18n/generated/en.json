@@ -1214,6 +1214,8 @@
   "music.organize.mb.fetchCover": "Fetch the cover",
   "music.organize.mb.findHint": "Find which recording and album this is. Its length and year help tell the right one.",
   "music.organize.mb.findRelease": "Find the release",
+  "music.organize.mb.genericTitle": "“{title}” isn't a real title: a search finds only other songs with the same kind of name. Recognise the song by its sound, or type its real title and artist.",
+  "music.organize.mb.genericTitleNoSound": "“{title}” isn't a real title: a search finds only other songs with the same kind of name. Type its real title and artist, or paste a link from musicbrainz.org.",
   "music.organize.mb.identified": "Song identified",
   "music.organize.mb.lengthAuto": "Length {length}, compared automatically",
   "music.organize.mb.libraryOnly": "Only your library changes; the file stays as it is.",

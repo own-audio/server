@@ -30,6 +30,7 @@ import {
   type RecordingRelease,
   recordingReleases,
   soundRecordings,
+  isGenericTitle,
   type ReleaseCandidate,
   type TrackFields,
 } from "../../api/organize";
@@ -659,7 +660,7 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
   const [lastAlbum, setLastAlbum] = useState("");
   const { features } = useServerFeatures();
   // What the list shows: the last search by words, or the last match by sound.
-  const [results, setResults] = useState<{ items: RecordingCandidate[]; bySound: boolean } | null>(null);
+  const [results, setResults] = useState<{ items: RecordingCandidate[]; bySound: boolean; generic?: boolean } | null>(null);
   const search = useMutation({
     mutationFn: () => {
       setLastAlbum(album.trim());
@@ -671,7 +672,7 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
         year: year.trim() && Number.isInteger(y) ? y : undefined,
       });
     },
-    onSuccess: (items) => { setResults({ items, bySound: false }); setOpen(null); },
+    onSuccess: (r) => { setResults({ items: r.items, bySound: false, generic: r.generic_title }); setOpen(null); },
     onError: (e) => toast.error(errorText(e, t("music.organize.mb.failed"))),
   });
   const sound = useMutation({
@@ -694,10 +695,12 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
   // agrees with the song's, and its album with the one typed, if any.
   const close = (c: RecordingCandidate) => { const d = lengthOff(song, c); return d !== null && Math.abs(d) <= 3; };
   const albumFits = (c: RecordingCandidate) => bySound || !lastAlbum || sameAlbum(lastAlbum, c.album ?? "");
-  const best = found.length > 0 && (found[0].match_percent ?? 100) >= 70 && close(found[0]) && albumFits(found[0]) ? found[0] : null;
+  // "Track 03" names nothing: a search by it finds only other "Track 03"s.
+  const generic = bySound ? false : results ? !!results.generic : isGenericTitle(title);
+  const best = !generic && found.length > 0 && (found[0].match_percent ?? 100) >= 70 && close(found[0]) && albumFits(found[0]) ? found[0] : null;
   // A search whose best is under 30 % found nothing worth taking.
   const top = Math.max(0, ...found.map((c) => c.match_percent ?? 0));
-  const weak = results !== null && !bySound && (found.length === 0 || top < 30);
+  const weak = !generic && results !== null && !bySound && (found.length === 0 || top < 30);
   const canSound = !!features.identify_by_sound;
   const songCover = song.has_cover ? `/api/v1/music/tracks/${song.id}/cover` : null;
   return (
@@ -730,6 +733,16 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
         <div className="flex-1"><Input className="h-9" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("music.organize.mb.link")} aria-label={t("music.organize.mb.link")} /></div>
         <Button type="submit" size="sm" variant="secondary" disabled={!link.trim()}>{t("music.organize.mb.use")}</Button>
       </form>
+      {generic && (
+        <div className="rounded-card border border-warning/40 bg-warning/10 p-2 text-xs">
+          <p>{t(canSound ? "music.organize.mb.genericTitle" : "music.organize.mb.genericTitleNoSound", { title: title.trim() || song.title })}</p>
+          {canSound && (
+            <Button type="button" size="sm" className="mt-2" icon={<AudioLines className="h-4 w-4" />} loading={sound.isPending} onClick={() => sound.mutate()}>
+              {t("music.organize.mb.bySound")}
+            </Button>
+          )}
+        </div>
+      )}
       {weak && (
         <div className="rounded-card border border-warning/40 bg-warning/10 p-2 text-xs">
           <p>{found.length === 0 ? t("music.organize.mb.nothing") : canSound ? t("music.organize.mb.lowMatch", { percent: top }) : t("music.organize.mb.lowMatchNoSound", { percent: top })}</p>

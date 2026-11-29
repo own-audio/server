@@ -1214,6 +1214,8 @@
   "music.organize.mb.fetchCover": "Descargar la portada",
   "music.organize.mb.findHint": "Encuentra qué grabación y qué álbum es. La duración y el año ayudan a elegir.",
   "music.organize.mb.findRelease": "Buscar la publicación",
+  "music.organize.mb.genericTitle": "«{title}» no es un título real: la búsqueda solo encuentra otras canciones con un nombre igual de genérico. Reconoce la canción por el sonido o escribe su título real y su intérprete.",
+  "music.organize.mb.genericTitleNoSound": "«{title}» no es un título real: la búsqueda solo encuentra otras canciones con un nombre igual de genérico. Escribe su título real y su intérprete, o pega un enlace de musicbrainz.org.",
   "music.organize.mb.identified": "Canción identificada",
   "music.organize.mb.lengthAuto": "Duración {length}, se compara automáticamente",
   "music.organize.mb.libraryOnly": "Solo cambia tu biblioteca; el archivo queda como está.",

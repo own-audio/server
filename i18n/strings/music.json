@@ -5215,6 +5215,28 @@
     "it": "Quanto corrisponde al tuo brano: titolo, durata, album e artista; dal suono, il punteggio di AcoustID.",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.organize.mb.genericTitle": {
+    "en": "“{title}” isn't a real title: a search finds only other songs with the same kind of name. Recognise the song by its sound, or type its real title and artist.",
+    "cs": "„{title}“ není skutečný název: hledání najde jen jiné skladby se stejně obecným názvem. Rozpoznej skladbu podle zvuku, nebo napiš její skutečný název a interpreta.",
+    "sk": "„{title}“ nie je skutočný názov: vyhľadávanie nájde len iné skladby s rovnako všeobecným názvom. Rozpoznaj skladbu podľa zvuku alebo napíš jej skutočný názov a interpreta.",
+    "hu": "A(z) „{title}” nem valódi cím: a keresés csak más, ugyanilyen általános nevű dalokat talál. Ismerd fel a dalt hang alapján, vagy írd be a valódi címét és előadóját.",
+    "de": "„{title}“ ist kein echter Titel: Die Suche findet nur andere Titel mit ebenso allgemeinem Namen. Erkenne den Titel am Klang oder gib seinen echten Titel und Interpreten ein.",
+    "fr": "« {title} » n'est pas un vrai titre : la recherche ne trouve que d'autres morceaux au nom tout aussi vague. Reconnaissez le morceau au son, ou saisissez son vrai titre et son artiste.",
+    "es": "«{title}» no es un título real: la búsqueda solo encuentra otras canciones con un nombre igual de genérico. Reconoce la canción por el sonido o escribe su título real y su intérprete.",
+    "it": "«{title}» non è un vero titolo: la ricerca trova solo altri brani con un nome altrettanto generico. Riconosci il brano dal suono, oppure scrivi il suo vero titolo e l'artista.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.genericTitleNoSound": {
+    "en": "“{title}” isn't a real title: a search finds only other songs with the same kind of name. Type its real title and artist, or paste a link from musicbrainz.org.",
+    "cs": "„{title}“ není skutečný název: hledání najde jen jiné skladby se stejně obecným názvem. Napiš její skutečný název a interpreta, nebo vlož odkaz z musicbrainz.org.",
+    "sk": "„{title}“ nie je skutočný názov: vyhľadávanie nájde len iné skladby s rovnako všeobecným názvom. Napíš jej skutočný názov a interpreta alebo vlož odkaz z musicbrainz.org.",
+    "hu": "A(z) „{title}” nem valódi cím: a keresés csak más, ugyanilyen általános nevű dalokat talál. Írd be a valódi címét és előadóját, vagy illessz be egy musicbrainz.org-linket.",
+    "de": "„{title}“ ist kein echter Titel: Die Suche findet nur andere Titel mit ebenso allgemeinem Namen. Gib seinen echten Titel und Interpreten ein oder füge einen Link von musicbrainz.org ein.",
+    "fr": "« {title} » n'est pas un vrai titre : la recherche ne trouve que d'autres morceaux au nom tout aussi vague. Saisissez son vrai titre et son artiste, ou collez un lien de musicbrainz.org.",
+    "es": "«{title}» no es un título real: la búsqueda solo encuentra otras canciones con un nombre igual de genérico. Escribe su título real y su intérprete, o pega un enlace de musicbrainz.org.",
+    "it": "«{title}» non è un vero titolo: la ricerca trova solo altri brani con un nome altrettanto generico. Scrivi il suo vero titolo e l'artista, oppure incolla un link da musicbrainz.org.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.organize.mb.use": {
     "en": "Use",
     "cs": "Použít",

@@ -1214,6 +1214,8 @@
   "music.organize.mb.fetchCover": "Borító letöltése",
   "music.organize.mb.findHint": "Keresd meg, melyik felvétel és album ez. A hossz és az év segít eldönteni.",
   "music.organize.mb.findRelease": "Kiadás keresése",
+  "music.organize.mb.genericTitle": "A(z) „{title}” nem valódi cím: a keresés csak más, ugyanilyen általános nevű dalokat talál. Ismerd fel a dalt hang alapján, vagy írd be a valódi címét és előadóját.",
+  "music.organize.mb.genericTitleNoSound": "A(z) „{title}” nem valódi cím: a keresés csak más, ugyanilyen általános nevű dalokat talál. Írd be a valódi címét és előadóját, vagy illessz be egy musicbrainz.org-linket.",
   "music.organize.mb.identified": "Szám azonosítva",
   "music.organize.mb.lengthAuto": "Hossz: {length}, automatikusan összevetve",
   "music.organize.mb.libraryOnly": "Csak a könyvtár változik, a fájl változatlan marad.",

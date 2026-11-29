@@ -163,9 +163,19 @@ export interface RecordingCandidate {
   score: number;
 }
 
-export async function searchRecordings(trackId: string, words: { title?: string; artist?: string; album?: string; year?: number }): Promise<RecordingCandidate[]> {
-  const { data } = await api.post<{ items: RecordingCandidate[] }>(`/tracks/${trackId}/identity/search`, words, v2);
-  return data.items;
+/** What a search found; `generic_title` when the title names nothing ("Track 03", revision 22). */
+export async function searchRecordings(trackId: string, words: { title?: string; artist?: string; album?: string; year?: number }): Promise<{ items: RecordingCandidate[]; generic_title?: boolean }> {
+  const { data } = await api.post<{ items: RecordingCandidate[]; generic_title?: boolean }>(`/tracks/${trackId}/identity/search`, words, v2);
+  return data;
+}
+
+/** A title that names nothing, as the server judges it (`names::is_generic_title`):
+ *  "Track 03", "Audiotrack 3", "Unknown", "07". */
+export function isGenericTitle(title: string): boolean {
+  const t = title.trim().toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  if (!t || /^\d+$/.test(t)) return true;
+  const words = ["track", "audiotrack", "audio track", "piste", "pista", "titel", "stopa", "skladba", "untitled", "unknown", "no title", "bez názvu"];
+  return words.some((w) => t.startsWith(w) && /^[\s#_.-]*\d*[\s#_.-]*$/.test(t.slice(w.length)));
 }
 
 /** One song recognised by its sound through AcoustID, best first (revision 22). */

@@ -1605,6 +1605,10 @@
       },
       "Candidates": {
         "properties": {
+          "generic_title": {
+            "description": "The title searched names nothing (\"Track 03\", \"Unknown\"): without an artist\nor album nothing was searched, and with one the title counted for nothing.\nRecognising the song by its sound is the way (revision 22).",
+            "type": "boolean"
+          },
           "items": {
             "description": "Recordings, best first; the track's own length is part of the score.",
             "items": {

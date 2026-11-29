@@ -1214,6 +1214,8 @@
   "music.organize.mb.fetchCover": "Cover holen",
   "music.organize.mb.findHint": "Finde heraus, welche Aufnahme und welches Album das ist. Länge und Jahr helfen dabei.",
   "music.organize.mb.findRelease": "Veröffentlichung finden",
+  "music.organize.mb.genericTitle": "„{title}“ ist kein echter Titel: Die Suche findet nur andere Titel mit ebenso allgemeinem Namen. Erkenne den Titel am Klang oder gib seinen echten Titel und Interpreten ein.",
+  "music.organize.mb.genericTitleNoSound": "„{title}“ ist kein echter Titel: Die Suche findet nur andere Titel mit ebenso allgemeinem Namen. Gib seinen echten Titel und Interpreten ein oder füge einen Link von musicbrainz.org ein.",
   "music.organize.mb.identified": "Titel identifiziert",
   "music.organize.mb.lengthAuto": "Länge {length}, wird automatisch verglichen",
   "music.organize.mb.libraryOnly": "Nur deine Bibliothek ändert sich, die Datei bleibt, wie sie ist.",

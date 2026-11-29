@@ -114,6 +114,11 @@ semver. Each release states the **API contract revision** it serves
   `POST /tracks/{id}/identity/sound` and `match_percent` on candidates; v1 (revision 30):
   `features.identify_by_sound`.
 - Organizer: a × in the search field clears it.
+- Organizer: a song called "Track 03", "Unknown" or just a number is not searched by that
+  title. Every audiobook chapter called "Track 03" of the same length fitted it 100 %. The panel
+  says the title names nothing and offers Recognise by sound; with an artist or album typed it
+  searches by those, the title left out of the percent. v2 (revision 22): `generic_title` on a
+  search's answer.
 
 ### Fixed
 

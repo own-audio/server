@@ -528,8 +528,13 @@ const FIT_MARGIN: f32 = 0.02;
 /// album 5, artist 4, and the track number 4 when the album is the file's. A
 /// field either side lacks is left out, except a length only the file has. Another artist costs ×0.6, as in Picard.
 fn fit(file: &FileTrack, c: &MetadataCandidate) -> f32 {
-    let mut sum = 13.0 * dice(&title_key(&file.title), &title_key(&c.title));
-    let mut weight = 13.0;
+    fit_with(file, c, true)
+}
+
+/// [`fit`], the title left out when `by_title` is false: a title like "Track 03"
+/// says nothing, and every chapter called "Track 03" would fit it perfectly.
+fn fit_with(file: &FileTrack, c: &MetadataCandidate, by_title: bool) -> f32 {
+    let (mut sum, mut weight) = if by_title { (13.0 * dice(&title_key(&file.title), &title_key(&c.title)), 13.0) } else { (0.0, 0.0) };
     // A length the candidate lacks counts half, as music-metadata scores it: left
     // out, a live take MusicBrainz has no length for outscored the studio recording
     // seven seconds off ("Mary Jane's Last Dance").
@@ -583,10 +588,11 @@ pub fn rank_search(
         barcode: None,
     };
     let first_year = |c: &MetadataCandidate| c.first_release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok()).or(c.year);
+    let by_title = !super::names::is_generic_title(title);
     for c in found.iter_mut() {
-        c.match_percent = Some((fit(&file, c) * 100.0).round().clamp(0.0, 100.0) as u8);
+        c.match_percent = Some((fit_with(&file, c, by_title) * 100.0).round().clamp(0.0, 100.0) as u8);
     }
-    let score = |c: &MetadataCandidate| fit(&file, c) + if year.is_some() && first_year(c) == year { 0.05 } else { 0.0 };
+    let score = |c: &MetadataCandidate| fit_with(&file, c, by_title) + if year.is_some() && first_year(c) == year { 0.05 } else { 0.0 };
     found.sort_by(|a, b| score(b).total_cmp(&score(a)));
 }
 
@@ -730,6 +736,16 @@ mod tests {
 
     fn files(n: i32) -> Vec<FileTrack> {
         (1..=n).map(|i| file(i, &format!("Song {i}"))).collect()
+    }
+
+    #[test]
+    fn a_title_that_names_nothing_counts_for_nothing() {
+        let mut found = vec![found(100, "Ascendant Sun", "chapter")];
+        found[0].title = "Track 03".into();
+        found[0].duration_ms = Some(182_000);
+        rank_search("Track 03", Some("Slayer"), None, Some(182_000), None, &mut found);
+        // Length and artist only, and the artist is another one.
+        assert!(found[0].match_percent.unwrap() < 50, "{:?}", found[0].match_percent);
     }
 
     #[test]

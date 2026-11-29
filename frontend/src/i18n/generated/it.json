@@ -1214,6 +1214,8 @@
   "music.organize.mb.fetchCover": "Scarica la copertina",
   "music.organize.mb.findHint": "Trova di quale registrazione e album si tratta. Durata e anno aiutano a scegliere.",
   "music.organize.mb.findRelease": "Trova la pubblicazione",
+  "music.organize.mb.genericTitle": "«{title}» non è un vero titolo: la ricerca trova solo altri brani con un nome altrettanto generico. Riconosci il brano dal suono, oppure scrivi il suo vero titolo e l'artista.",
+  "music.organize.mb.genericTitleNoSound": "«{title}» non è un vero titolo: la ricerca trova solo altri brani con un nome altrettanto generico. Scrivi il suo vero titolo e l'artista, oppure incolla un link da musicbrainz.org.",
   "music.organize.mb.identified": "Brano identificato",
   "music.organize.mb.lengthAuto": "Durata {length}, confrontata automaticamente",
   "music.organize.mb.libraryOnly": "Cambia solo la tua libreria; il file resta com'è.",

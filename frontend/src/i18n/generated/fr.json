@@ -1214,6 +1214,8 @@
   "music.organize.mb.fetchCover": "Télécharger la pochette",
   "music.organize.mb.findHint": "Trouvez de quel enregistrement et de quel album il s'agit. La durée et l'année aident à choisir.",
   "music.organize.mb.findRelease": "Trouver la parution",
+  "music.organize.mb.genericTitle": "« {title} » n'est pas un vrai titre : la recherche ne trouve que d'autres morceaux au nom tout aussi vague. Reconnaissez le morceau au son, ou saisissez son vrai titre et son artiste.",
+  "music.organize.mb.genericTitleNoSound": "« {title} » n'est pas un vrai titre : la recherche ne trouve que d'autres morceaux au nom tout aussi vague. Saisissez son vrai titre et son artiste, ou collez un lien de musicbrainz.org.",
   "music.organize.mb.identified": "Morceau identifié",
   "music.organize.mb.lengthAuto": "Durée {length}, comparée automatiquement",
   "music.organize.mb.libraryOnly": "Seule votre bibliothèque change ; le fichier reste tel quel.",
