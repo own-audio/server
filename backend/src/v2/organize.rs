@@ -377,6 +377,7 @@ pub async fn search_releases(family: FamilyContext, State(state): State<AppState
         .map(|t| crate::metadata::mirror::AlbumTrackQuery {
             title: t.title.as_str(),
             duration_ms: t.duration_secs.filter(|s| *s > 0).map(|s| s as u64 * 1000),
+            artist: t.artist.as_deref(),
         })
         .collect();
     let candidates = source.identify_album(&artist, album.as_deref(), queries).await?;

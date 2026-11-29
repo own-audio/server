@@ -326,7 +326,7 @@ async fn look_up(
     let album = most_common(files.iter().map(|f| f.album.as_deref()));
     if let (true, Some(artist), Some(album)) = (group.kind == "album", artist, album) {
         let queries: Vec<AlbumTrackQuery> =
-            files.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms }).collect();
+            files.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms, artist: f.artist.as_deref() }).collect();
         // The barcode most of the files carry names the release outright.
         let barcode = most_common(files.iter().map(|f| f.barcode.as_deref()));
         candidates = source.identify_album_hinted(&artist, Some(&album), queries, barcode.as_deref(), prefer).await?;
@@ -444,7 +444,7 @@ async fn one_release(
         .iter()
         .map(|(f, _, x)| FileTrack { title: x.title.clone(), artist: x.artist.clone(), album: None, ..(*f).clone() })
         .collect();
-    let queries: Vec<AlbumTrackQuery> = known.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms }).collect();
+    let queries: Vec<AlbumTrackQuery> = known.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms, artist: f.artist.as_deref() }).collect();
     let barcode = most_common(files.iter().map(|f| f.barcode.as_deref()));
     let candidates = source.identify_album_hinted(&artist, album.as_deref(), queries, barcode.as_deref(), prefer).await?;
     let Some(best) = matching::choose(&known, &candidates).filter(|c| candidates[*c].matched as usize * 2 >= files.len()) else {
@@ -627,7 +627,7 @@ pub async fn search_group(
     let Some(artist) = artist.map(str::to_string).or(tagged) else { return Ok(Some(0)) };
     let album = album.map(str::to_string).or_else(|| files.first().and_then(|f| f.album.clone()));
     let queries: Vec<AlbumTrackQuery> =
-        files.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms }).collect();
+        files.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms, artist: f.artist.as_deref() }).collect();
     let barcode = most_common(files.iter().map(|f| f.barcode.as_deref()));
     let candidates = source.identify_album_hinted(&artist, album.as_deref(), queries, barcode.as_deref(), prefer).await?;
     let Some(best) = matching::choose(&files, &candidates) else { return Ok(Some(0)) };

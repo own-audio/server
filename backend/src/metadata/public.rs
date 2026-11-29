@@ -828,7 +828,7 @@ mod tests {
     use super::*;
 
     fn req(title: &str, ms: Option<u64>) -> AlbumTrackQuery<'_> {
-        AlbumTrackQuery { title, duration_ms: ms }
+        AlbumTrackQuery { title, duration_ms: ms, artist: None }
     }
 
     fn listed(title: &str, position: i32, length: Option<i64>) -> ListedTrack {
@@ -910,10 +910,10 @@ mod tests {
         assert!(detail.mb_release_group_id.is_some());
 
         let tracks = vec![
-            AlbumTrackQuery { title: "Death on Two Legs (Dedicated to...)", duration_ms: Some(223_000) },
-            AlbumTrackQuery { title: "Lazing on a Sunday Afternoon", duration_ms: Some(67_000) },
-            AlbumTrackQuery { title: "I'm in Love With My Car", duration_ms: Some(185_000) },
-            AlbumTrackQuery { title: "You're My Best Friend", duration_ms: Some(172_000) },
+            AlbumTrackQuery { title: "Death on Two Legs (Dedicated to...)", duration_ms: Some(223_000), artist: None },
+            AlbumTrackQuery { title: "Lazing on a Sunday Afternoon", duration_ms: Some(67_000), artist: None },
+            AlbumTrackQuery { title: "I'm in Love With My Car", duration_ms: Some(185_000), artist: None },
+            AlbumTrackQuery { title: "You're My Best Friend", duration_ms: Some(172_000), artist: None },
         ];
         let albums = mb.identify_album("Queen", Some("A Night at the Opera"), tracks).await.unwrap();
         for a in albums.iter().take(3) {

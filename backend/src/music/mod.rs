@@ -1869,6 +1869,7 @@ async fn identify_album(
         .map(|t| crate::metadata::mirror::AlbumTrackQuery {
             title: t.title.as_str(),
             duration_ms: t.duration_secs.filter(|s| *s > 0).map(|s| s as u64 * 1000),
+            artist: t.artist.as_deref(),
         })
         .collect();
 

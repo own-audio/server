@@ -48,6 +48,10 @@ pub struct AlbumTrackQuery<'a> {
     pub title: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
+    /// The song's own artist: a compilation's songs are found by their performers,
+    /// not by "Various Artists" (music-metadata from 2026-11-29; older ones ignore it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist: Option<&'a str>,
 }
 
 pub struct MetadataMirror<'a> {
