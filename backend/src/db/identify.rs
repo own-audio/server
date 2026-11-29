@@ -273,6 +273,8 @@ pub struct NewProposal<'a> {
     pub keep_album: bool,
     /// Other recordings a single-track lookup found, best first.
     pub alternatives: Value,
+    /// `tags`, `name` or `sound` (`matching::evidence`).
+    pub evidence: Option<&'a str>,
 }
 
 /// A looked-up group: its candidates, the one chosen, and the proposals for its
@@ -294,12 +296,12 @@ pub async fn save_group(
         .context("db: save identify group")?;
     for p in proposals {
         sqlx::query(
-            "INSERT INTO identify_proposals (run_id, group_id, track_id, class, reasons, proposal, keep_album, alternatives)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            "INSERT INTO identify_proposals (run_id, group_id, track_id, class, reasons, proposal, keep_album, alternatives, evidence)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
              ON CONFLICT (run_id, track_id) DO UPDATE
                 SET group_id = EXCLUDED.group_id, class = EXCLUDED.class, reasons = EXCLUDED.reasons,
                     proposal = EXCLUDED.proposal, keep_album = EXCLUDED.keep_album,
-                    alternatives = EXCLUDED.alternatives
+                    alternatives = EXCLUDED.alternatives, evidence = COALESCE(EXCLUDED.evidence, identify_proposals.evidence)
               WHERE identify_proposals.decision = 'pending' AND NOT identify_proposals.chosen_by_owner",
         )
         .bind(group.run_id)
@@ -310,6 +312,7 @@ pub async fn save_group(
         .bind(&p.proposal)
         .bind(p.keep_album)
         .bind(&p.alternatives)
+        .bind(p.evidence)
         .execute(&mut *tx)
         .await
         .context("db: save identify proposal")?;
@@ -339,6 +342,7 @@ pub struct ProposalRow {
     pub decision: String,
     pub chosen_by_owner: bool,
     pub alternatives_count: i32,
+    pub evidence: Option<String>,
     pub group_label: String,
     pub group_kind: String,
     pub group_position: i32,
@@ -352,7 +356,7 @@ pub struct ProposalRow {
 }
 
 const PROPOSAL_COLS: &str = "p.id, p.run_id, p.group_id, p.track_id, p.class, p.reasons, p.proposal,
-    p.keep_album, p.decision, p.chosen_by_owner, jsonb_array_length(p.alternatives) AS alternatives_count,
+    p.keep_album, p.decision, p.chosen_by_owner, jsonb_array_length(p.alternatives) AS alternatives_count, p.evidence,
     g.label AS group_label, g.kind AS group_kind, g.position AS group_position,
     t.title, t.artist, t.album, t.track_number, t.disc_number, t.duration_secs";
 

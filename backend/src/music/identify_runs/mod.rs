@@ -397,6 +397,7 @@ async fn look_up(
             proposal: p.proposal.as_ref().map(|x| serde_json::to_value(x).unwrap_or_default()),
             keep_album: p.keep_album,
             alternatives: alternatives.remove(&p.track_id).unwrap_or_else(|| serde_json::json!([])),
+            evidence: evidence_of(&files, p.track_id),
         })
         .collect();
     db::identify::save_group(pool, group, &serde_json::to_value(&candidates)?, chosen, &stored).await
@@ -560,6 +561,10 @@ async fn twins(
     Ok(out)
 }
 
+fn evidence_of(files: &[FileTrack], track_id: Uuid) -> Option<&'static str> {
+    files.iter().find(|f| f.id == track_id).map(matching::evidence)
+}
+
 fn most_common<'a>(values: impl Iterator<Item = Option<&'a str>>) -> Option<String> {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for v in values.flatten().filter(|v| !v.trim().is_empty()) {
@@ -644,6 +649,7 @@ async fn put_on_edition(
             proposal: p.proposal.as_ref().map(|x| serde_json::to_value(x).unwrap_or_default()),
             keep_album: p.keep_album,
             alternatives: serde_json::json!([]),
+            evidence: evidence_of(files, p.track_id),
         })
         .collect();
     // Files this edition does not hold: nothing proposed on it.
@@ -655,6 +661,7 @@ async fn put_on_edition(
             proposal: None,
             keep_album: false,
             alternatives: serde_json::json!([]),
+            evidence: Some(matching::evidence(&files[i])),
         });
     }
     db::identify::save_group(pool, group, &group.candidates, Some(index as i16), &stored).await

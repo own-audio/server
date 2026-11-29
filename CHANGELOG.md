@@ -72,9 +72,15 @@ semver. Each release states the **API contract revision** it serves
   `album_artist`, `mb_release_group_id`, `release_date` and `first_release_date` on a recording
   candidate, the two dates on an album candidate and on a proposal. A song found on its own
   now brings its release's album artist and release group too.
+- v2 (revision 22): an identify proposal says what the file told about itself when it was
+  looked up, `evidence`: `tags`, `name` (only its file and folder names) or `sound` (a title
+  like "Track 01"; only its fingerprint can tell). Migration 0138; the console shows it next
+  to the reasons.
 
 ### Fixed
 
+- Identify no longer drops a guest from the artist: a song tagged "NFK feat. East End Rockers"
+  that MusicBrainz credits to "NFK" keeps the tag's credit, in both write modes.
 - Identify: of the recordings AcoustID links to one sound, the one the file's title names is
   taken, then the one closest in length, not simply the first. Slayer's "Sick Boy" was proposed
   as "I Hate You", which AcoustID keeps on the same fingerprint.

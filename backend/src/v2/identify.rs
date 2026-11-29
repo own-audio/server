@@ -380,6 +380,11 @@ pub struct Proposal {
     pub chosen_by_owner: bool,
     /// Other recordings stored with it (`GET …/alternatives`).
     pub alternatives: i32,
+    /// What the file said for itself when it was looked up: `tags`, `name` (its
+    /// title came from the file's name; there was no title tag) or `sound` (a
+    /// title like "Track 01" that names nothing). Absent for proposals of older
+    /// runs. Revision 22; unknown values may appear.
+    pub evidence: Option<String>,
 }
 
 fn proposal_out(p: db::identify::ProposalRow) -> Proposal {
@@ -402,6 +407,7 @@ fn proposal_out(p: db::identify::ProposalRow) -> Proposal {
         decision: p.decision,
         chosen_by_owner: p.chosen_by_owner,
         alternatives: p.alternatives_count,
+        evidence: p.evidence,
     }
 }
 

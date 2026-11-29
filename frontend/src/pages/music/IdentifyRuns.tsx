@@ -68,6 +68,8 @@ const REASONS = {
   acoustid: "acoustid",
 } as const;
 type ReasonCode = keyof typeof REASONS;
+const EVIDENCE = ["tags", "name", "sound"] as const;
+const isEvidence = (e: string): e is (typeof EVIDENCE)[number] => (EVIDENCE as readonly string[]).includes(e);
 const isReason = (r: string): r is ReasonCode => r in REASONS;
 
 const TAB_FILTER: Record<Tab, { class?: ProposalClass; decision?: Decision }> = {
@@ -660,8 +662,11 @@ function ProposalRow({ p, first, focused, onFocus, onChanged }: {
         ) : (
           <p className="text-xs text-muted">{t("music.identifyRuns.nothingFound")}</p>
         )}
-        {p.reasons.length > 0 && (
+        {(p.reasons.length > 0 || (p.evidence && isEvidence(p.evidence))) && (
           <div className="mt-1 flex flex-wrap gap-1">
+            {p.evidence && isEvidence(p.evidence) && (
+              <Pill tone="neutral">{t(`music.identifyRuns.evidence.${p.evidence}`)}</Pill>
+            )}
             {p.reasons.map((r) => (
               <Pill key={r} tone="warning">{isReason(r) ? t(`music.identifyRuns.reason.${REASONS[r]}`) : r}</Pill>
             ))}

@@ -36,6 +36,20 @@ pub enum Class {
     None,
 }
 
+/// What a file tells about itself, which decides how it is looked up (the
+/// evidence classes of `library-identify-plan.md`, Phase 9): `tags`, `name`
+/// (the title came from the file's name) or `sound` (the title names nothing:
+/// only a fingerprint can tell).
+pub fn evidence(file: &FileTrack) -> &'static str {
+    if super::names::is_generic_title(&file.title) {
+        "sound"
+    } else if file.from_names {
+        "name"
+    } else {
+        "tags"
+    }
+}
+
 impl Class {
     pub fn as_str(self) -> &'static str {
         match self {
@@ -282,7 +296,7 @@ pub fn track_proposal(file: &FileTrack, found: &[MetadataCandidate]) -> Proposal
         proposal: Some(ProposedTrack {
             mb_recording_id: top.mb_recording_id.clone(),
             title: top.title.clone(),
-            artist: top.artist.clone(),
+            artist: fuller_credit(file.artist.as_deref(), top.artist.clone()),
             mb_artist_id: top.mb_artist_id.clone(),
             album: top.album.clone(),
             album_artist: top.album_artist.clone(),
@@ -325,7 +339,7 @@ pub fn twin_proposal(file: &FileTrack, twins: &[(f32, &crate::db::identify::Twin
         proposal: Some(ProposedTrack {
             mb_recording_id: best.mb_recording_id.clone(),
             title: best.title.clone(),
-            artist: best.artist.clone(),
+            artist: fuller_credit(file.artist.as_deref(), best.artist.clone()),
             mb_artist_id: best.mb_artist_id.clone(),
             album: best.album.clone(),
             album_artist: best.album_artist.clone(),
@@ -374,6 +388,7 @@ pub fn pick_recording<'a>(file: &FileTrack, recordings: &'a [AcoustRecording]) -
 /// album than the file's, only the recording is set.
 pub fn sound_proposal(file: &FileTrack, recording: RecordingDetail, found: Option<&MetadataCandidate>, score: f32) -> Proposal {
     let mut proposed = chosen(recording, found);
+    proposed.artist = fuller_credit(file.artist.as_deref(), proposed.artist);
     proposed.score = (score * 100.0).round().clamp(0.0, 100.0) as u8;
     if let Some(c) = found.filter(|c| c.mb_recording_id == proposed.mb_recording_id && c.mb_release_id == proposed.mb_release_id) {
         proposed.album_artist = proposed.album_artist.or_else(|| c.album_artist.clone());
@@ -429,6 +444,20 @@ pub fn mbid(input: &str, kind: &str) -> Option<String> {
         None => return None,
     };
     Uuid::parse_str(id).ok().map(|u| u.to_string())
+}
+
+/// The file's credit where it names the found artist and more ("NFK feat. East End
+/// Rockers" for "NFK"): MusicBrainz credits the guest on another recording, or not
+/// at all, and writing its shorter credit would drop a name the owner's tag has.
+fn fuller_credit(file: Option<&str>, found: Option<String>) -> Option<String> {
+    match (file.map(str::trim).filter(|f| !f.is_empty()), found) {
+        (Some(f), Some(b)) => {
+            let (x, y) = (normalize(f), normalize(&b));
+            let longer = x.len() > y.len() && !y.is_empty() && format!(" {x} ").contains(&format!(" {y} "));
+            Some(if longer { f.to_string() } else { b })
+        }
+        (_, found) => found,
+    }
 }
 
 /// The same artist, or one credit inside the other ("Wings" in "Paul McCartney
@@ -608,6 +637,15 @@ mod tests {
 
     fn files(n: i32) -> Vec<FileTrack> {
         (1..=n).map(|i| file(i, &format!("Song {i}"))).collect()
+    }
+
+    #[test]
+    fn a_tag_crediting_a_guest_keeps_the_guest() {
+        assert_eq!(fuller_credit(Some("NFK feat. East End Rockers"), Some("NFK".into())).as_deref(), Some("NFK feat. East End Rockers"));
+        assert_eq!(fuller_credit(Some("Wings"), Some("Paul McCartney & Wings".into())).as_deref(), Some("Paul McCartney & Wings"));
+        assert_eq!(fuller_credit(Some("PRODIGY"), Some("The Prodigy".into())).as_deref(), Some("The Prodigy"));
+        assert_eq!(fuller_credit(Some("NFKX"), Some("NFK".into())).as_deref(), Some("NFK"));
+        assert_eq!(fuller_credit(None, Some("NFK".into())).as_deref(), Some("NFK"));
     }
 
     #[test]

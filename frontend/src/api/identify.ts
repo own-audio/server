@@ -60,6 +60,8 @@ export interface Proposal {
   chosen_by_owner?: boolean;
   /** Other recordings the server keeps for it; absent before revision 13. */
   alternatives?: number;
+  /** What the file said for itself when it was looked up (revision 22); absent for older runs. */
+  evidence?: "tags" | "name" | "sound" | string | null;
 }
 
 /** A MusicBrainz recording a search found, best first. */

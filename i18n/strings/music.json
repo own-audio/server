@@ -3824,6 +3824,39 @@
     "it": "Rifiutato",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.identifyRuns.evidence.tags": {
+    "en": "File has tags",
+    "cs": "Soubor má tagy",
+    "sk": "Súbor má tagy",
+    "hu": "A fájlnak vannak címkéi",
+    "de": "Datei hat Tags",
+    "fr": "Le fichier a des tags",
+    "es": "El archivo tiene etiquetas",
+    "it": "Il file ha i tag",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.identifyRuns.evidence.name": {
+    "en": "File name only",
+    "cs": "Jen název souboru",
+    "sk": "Len názov súboru",
+    "hu": "Csak a fájlnév",
+    "de": "Nur Dateiname",
+    "fr": "Nom de fichier seul",
+    "es": "Solo el nombre del archivo",
+    "it": "Solo il nome del file",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.identifyRuns.evidence.sound": {
+    "en": "Sound only",
+    "cs": "Jen zvuk",
+    "sk": "Len zvuk",
+    "hu": "Csak a hang",
+    "de": "Nur der Klang",
+    "fr": "Son seul",
+    "es": "Solo el sonido",
+    "it": "Solo il suono",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.identifyRuns.reason.incomplete": {
     "en": "Part of the album",
     "cs": "Část alba",

@@ -8230,6 +8230,13 @@
                   "description": "`pending`, `accepted` or `rejected`.",
                   "type": "string"
                 },
+                "evidence": {
+                  "description": "What the file said for itself when it was looked up: `tags`, `name` (its\ntitle came from the file's name; there was no title tag) or `sound` (a\ntitle like \"Track 01\" that names nothing). Absent for proposals of older\nruns. Revision 22; unknown values may appear.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "group": {
                   "$ref": "#/components/schemas/ProposalGroup"
                 },
@@ -9922,6 +9929,13 @@
           "decision": {
             "description": "`pending`, `accepted` or `rejected`.",
             "type": "string"
+          },
+          "evidence": {
+            "description": "What the file said for itself when it was looked up: `tags`, `name` (its\ntitle came from the file's name; there was no title tag) or `sound` (a\ntitle like \"Track 01\" that names nothing). Absent for proposals of older\nruns. Revision 22; unknown values may appear.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "group": {
             "$ref": "#/components/schemas/ProposalGroup"

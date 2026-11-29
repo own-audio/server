@@ -1049,6 +1049,9 @@ export interface MessageParams {
   "music.identifyRuns.empty.sure": undefined;
   "music.identifyRuns.emptyDescription": undefined;
   "music.identifyRuns.emptyTitle": undefined;
+  "music.identifyRuns.evidence.name": undefined;
+  "music.identifyRuns.evidence.sound": undefined;
+  "music.identifyRuns.evidence.tags": undefined;
   "music.identifyRuns.field.album": undefined;
   "music.identifyRuns.field.artist": undefined;
   "music.identifyRuns.field.title": undefined;
