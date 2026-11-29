@@ -166,6 +166,32 @@ export async function searchRecordings(trackId: string, words: { title?: string;
   return data.items;
 }
 
+/** One release a recording is on (revision 22). */
+export interface RecordingRelease {
+  mb_release_id: string;
+  mb_release_group_id: string;
+  title: string;
+  disambiguation?: string | null;
+  artist?: string | null;
+  status?: string | null;
+  release_type?: string | null;
+  secondary_types?: string[];
+  country?: string | null;
+  date?: string | null;
+  formats?: string[];
+  barcode?: string | null;
+  disc: number;
+  position: number;
+  track_count: number;
+  duration_ms?: number | null;
+  cover_art_url?: string | null;
+}
+
+export async function recordingReleases(recording: string): Promise<RecordingRelease[]> {
+  const { data } = await api.get<{ items: RecordingRelease[] }>(`/identify/recordings/${recording}/releases`, v2);
+  return data.items;
+}
+
 export async function identifyTrack(trackId: string, recording: string, release?: string | null): Promise<void> {
   await api.put(`/tracks/${trackId}/identity`, { recording, release: release ?? null }, v2);
 }

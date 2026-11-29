@@ -21,7 +21,7 @@
 use anyhow::{Context, bail};
 use serde::Serialize;
 
-use super::{AlbumCandidate, MetadataCandidate, PodcastCatalogEntry, PodcastCategoryCount, Prefer, RecordingDetail};
+use super::{AlbumCandidate, MetadataCandidate, PodcastCatalogEntry, PodcastCategoryCount, Prefer, RecordingDetail, RecordingRelease};
 use crate::app::config::MetadataConfig;
 
 /// Local calls are single-digit milliseconds; this only exists so a hung
@@ -189,6 +189,24 @@ impl<'a> MetadataMirror<'a> {
         mb_release_id: Option<&str>,
     ) -> anyhow::Result<RecordingDetail> {
         self.recording_preferring(mb_recording_id, mb_release_id, &Prefer::default()).await
+    }
+
+    /// Every release a recording is on (music-metadata from 2026-11-29).
+    pub async fn recording_releases(&self, mb_recording_id: &str) -> anyhow::Result<Vec<RecordingRelease>> {
+        let response = self
+            .client()?
+            .get(self.url(&format!("v1/recordings/{mb_recording_id}/releases")))
+            .bearer_auth(&self.config.api_key)
+            .send()
+            .await
+            .context("could not reach the music metadata service")?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(Vec::new()); // an older service
+        }
+        if !response.status().is_success() {
+            bail!("metadata recording releases failed: HTTP {}", response.status());
+        }
+        response.json().await.context("failed to parse the metadata service's releases")
     }
 
     /// [`Self::recording`], its release chosen with the edition preferences.

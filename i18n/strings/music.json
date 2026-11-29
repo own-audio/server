@@ -5050,6 +5050,72 @@
     "it": "Altro",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.organize.mb.releases": {
+    "en": "{count, plural, one {Which release? (#)} other {Which release? (#)}}",
+    "cs": "{count, plural, one {Které vydání? (#)} few {Které vydání? (#)} other {Které vydání? (#)}}",
+    "sk": "{count, plural, one {Ktoré vydanie? (#)} few {Ktoré vydanie? (#)} other {Ktoré vydanie? (#)}}",
+    "hu": "{count, plural, one {Melyik kiadás? (#)} other {Melyik kiadás? (#)}}",
+    "de": "{count, plural, one {Welche Ausgabe? (#)} other {Welche Ausgabe? (#)}}",
+    "fr": "{count, plural, one {Quelle édition ? (#)} many {Quelle édition ? (#)} other {Quelle édition ? (#)}}",
+    "es": "{count, plural, one {¿Qué edición? (#)} many {¿Qué edición? (#)} other {¿Qué edición? (#)}}",
+    "it": "{count, plural, one {Quale edizione? (#)} many {Quale edizione? (#)} other {Quale edizione? (#)}}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.releasesHint": {
+    "en": "The same recording is on several releases. Pick the one your file is from.",
+    "cs": "Stejná nahrávka je na několika vydáních. Vyber to, ze kterého je tvůj soubor.",
+    "sk": "Rovnaká nahrávka je na viacerých vydaniach. Vyber to, z ktorého je tvoj súbor.",
+    "hu": "Ugyanez a felvétel több kiadáson is szerepel. Válaszd azt, amelyikről a fájlod származik.",
+    "de": "Dieselbe Aufnahme ist auf mehreren Ausgaben. Wähle die, aus der deine Datei stammt.",
+    "fr": "Le même enregistrement figure sur plusieurs éditions. Choisissez celle d'où vient votre fichier.",
+    "es": "La misma grabación está en varias ediciones. Elige aquella de la que procede tu archivo.",
+    "it": "La stessa registrazione è su più edizioni. Scegli quella da cui proviene il tuo file.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.matchesFile": {
+    "en": "Matches your file",
+    "cs": "Sedí s tvým souborem",
+    "sk": "Sedí s tvojím súborom",
+    "hu": "Egyezik a fájloddal",
+    "de": "Passt zu deiner Datei",
+    "fr": "Correspond à votre fichier",
+    "es": "Coincide con tu archivo",
+    "it": "Corrisponde al tuo file",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.position": {
+    "en": "Disc {disc}, track {track}",
+    "cs": "Disk {disc}, stopa {track}",
+    "sk": "Disk {disc}, stopa {track}",
+    "hu": "{disc}. lemez, {track}. sáv",
+    "de": "CD {disc}, Titel {track}",
+    "fr": "Disque {disc}, piste {track}",
+    "es": "Disco {disc}, pista {track}",
+    "it": "Disco {disc}, traccia {track}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.showAll": {
+    "en": "{count, plural, one {Show all #} other {Show all #}}",
+    "cs": "{count, plural, one {Zobrazit všechna (#)} few {Zobrazit všechna (#)} other {Zobrazit všech #}}",
+    "sk": "{count, plural, one {Zobraziť všetky (#)} few {Zobraziť všetky (#)} other {Zobraziť všetkých #}}",
+    "hu": "{count, plural, one {Mind a # mutatása} other {Mind a # mutatása}}",
+    "de": "{count, plural, one {Alle # zeigen} other {Alle # zeigen}}",
+    "fr": "{count, plural, one {Tout afficher (#)} many {Tout afficher (#)} other {Tout afficher (#)}}",
+    "es": "{count, plural, one {Mostrar las #} many {Mostrar las #} other {Mostrar las #}}",
+    "it": "{count, plural, one {Mostra tutte (#)} many {Mostra tutte (#)} other {Mostra tutte (#)}}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.status.bootleg": {
+    "en": "Bootleg",
+    "cs": "Neoficiální",
+    "sk": "Neoficiálne",
+    "hu": "Kalóz",
+    "de": "Bootleg",
+    "fr": "Bootleg",
+    "es": "Pirata",
+    "it": "Bootleg",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.organize.mb.use": {
     "en": "Use",
     "cs": "Použít",

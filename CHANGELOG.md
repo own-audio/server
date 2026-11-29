@@ -98,6 +98,12 @@ semver. Each release states the **API contract revision** it serves
   library changes. v2 (revision 22): `year` on `POST /tracks/{id}/identity/search`, and the
   search now ranks as a run does (title, length, album, artist), the year breaking near-ties;
   `release_type` and `secondary_types` on recording candidates.
+- Organizer: an opened MusicBrainz candidate lists every release the recording is on, with
+  its edition ("deluxe edition"), country, date, format and the disc and track it is on, the
+  release that matches the file's album and number chosen and marked "Matches your file".
+  Use applies that release, its disc too; an album the file names as an edition of it ("21
+  (Target Exclusive Deluxe Edition)") keeps its name. v2 (revision 22):
+  `GET /identify/recordings/{recording}/releases`.
 
 ### Fixed
 

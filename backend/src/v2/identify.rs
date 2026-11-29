@@ -852,6 +852,26 @@ pub async fn search_track(family: FamilyContext, State(state): State<AppState>, 
     Ok(Json(Candidates { items: search(&state, row.duration_secs, body).await? }))
 }
 
+#[derive(Serialize, ToSchema)]
+pub struct RecordingReleases {
+    /// Official first, then studio albums, then the earliest; at most 100.
+    pub items: Vec<crate::metadata::RecordingRelease>,
+}
+
+/// Every release a MusicBrainz recording is on, with what tells the editions apart
+/// (disambiguation, country, date, formats, barcode) and where on each the recording
+/// sits, to choose the edition by hand (revision 22). Empty without a metadata service.
+#[utoipa::path(get, path = "/identify/recordings/{recording}/releases", tag = "identify", security(("bearer" = [])),
+    extensions(("x-permission" = json!("member"))),
+    params(("recording" = String, Path, description = "A MusicBrainz recording id")),
+    responses((status = 200, body = RecordingReleases), (status = 400, body = crate::v2::problem::ProblemBody)))]
+pub async fn recording_releases(_family: FamilyContext, State(state): State<AppState>, Path(recording): Path<String>) -> Result<Json<RecordingReleases>, Problem> {
+    let id = matching::mbid(&recording, "recording").ok_or_else(|| {
+        Problem::bad_request("invalid_recording", "a MusicBrainz recording id").field("/recording", "invalid", "a MusicBrainz recording id")
+    })?;
+    Ok(Json(RecordingReleases { items: source(&state)?.recording_releases(&id).await? }))
+}
+
 #[derive(Deserialize, ToSchema)]
 pub struct TrackIdentity {
     #[serde(flatten)]
@@ -882,13 +902,20 @@ pub async fn identify_track(family: FamilyContext, State(state): State<AppState>
     let detail = source(&state)?.recording(&recording, release.as_deref()).await?;
     let track = db::music::find_track_owned(state.db(), id, family.user_id).await?.ok_or_else(Problem::not_found)?;
     let batch = Uuid::new_v4();
+    // An album the file names as an edition of this one ("21 (Deluxe Edition)" for
+    // "21") keeps its name: MusicBrainz puts the edition beside the title, not in it.
+    let edition = match (track.album.as_deref(), detail.album.as_deref()) {
+        (Some(mine), Some(theirs)) => matching::names_an_edition(mine, theirs),
+        _ => false,
+    };
+    let album = if edition { track.album.as_deref() } else { detail.album.as_deref().or(track.album.as_deref()) };
     db::music::apply_musicbrainz_metadata(
         state.db(),
         id,
         family.user_id,
         &detail.title,
         detail.artist.as_deref().or(track.artist.as_deref()),
-        detail.album.as_deref().or(track.album.as_deref()),
+        album,
         track.genre.as_deref(),
         detail.track_number.or(track.track_number),
         &detail.mb_recording_id,
@@ -900,6 +927,14 @@ pub async fn identify_track(family: FamilyContext, State(state): State<AppState>
         Some(batch),
     )
     .await?;
+    // The disc too, when the owner chose the release: track 4 of the deluxe edition's
+    // second disc is not track 4 of its first.
+    if let (Some(_), Some(disc)) = (release.as_deref(), detail.disc_number) {
+        let mut tx = state.db().begin().await.map_err(anyhow::Error::from)?;
+        db::edits::mark(&mut tx, &db::edits::Edit::in_batch(family.user_id, "identify", batch)).await?;
+        db::music::set_disc(&mut *tx, id, Some(disc), None).await?;
+        tx.commit().await.map_err(anyhow::Error::from)?;
+    }
     if body.fetch_cover {
         let cover = crate::music::ReleaseCover {
             track_id: id,

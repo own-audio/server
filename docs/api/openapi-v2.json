@@ -10694,6 +10694,127 @@
         ],
         "type": "object"
       },
+      "RecordingRelease": {
+        "description": "One release a recording is on, as music-metadata lists them: what tells an\nedition from another and where on it the recording sits.",
+        "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cover_art_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "description": "Its earliest date, as MusicBrainz writes partial dates.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disambiguation": {
+            "description": "What MusicBrainz says tells this edition apart: \"deluxe edition\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disc": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mb_release_group_id": {
+            "type": "string"
+          },
+          "mb_release_id": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "release_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secondary_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Official, Promotion, Bootleg, Pseudo-Release.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "track_count": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mb_release_id",
+          "mb_release_group_id",
+          "title",
+          "disc",
+          "position",
+          "track_count"
+        ],
+        "type": "object"
+      },
+      "RecordingReleases": {
+        "properties": {
+          "items": {
+            "description": "Official first, then studio albums, then the earliest; at most 100.",
+            "items": {
+              "$ref": "#/components/schemas/RecordingRelease"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "RecoveryCodes": {
         "properties": {
           "recovery_codes": {
@@ -22458,6 +22579,76 @@
         ],
         "x-permission": "user",
         "x-scope": "library:write"
+      }
+    },
+    "/api/v2/identify/recordings/{recording}/releases": {
+      "get": {
+        "description": "Every release a MusicBrainz recording is on, with what tells the editions apart\n(disambiguation, country, date, formats, barcode) and where on each the recording\nsits, to choose the edition by hand (revision 22). Empty without a metadata service.",
+        "operationId": "identify_recording_releases",
+        "parameters": [
+          {
+            "description": "A MusicBrainz recording id",
+            "in": "path",
+            "name": "recording",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingReleases"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "description": "Missing, invalid or revoked access token"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "description": "Rate limited; see `Retry-After`"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every release a MusicBrainz recording is on, with what tells the editions apart (disambiguation, country, date, formats, barcode) and where on each the recording sits, to choose the edition by hand (revision 22)",
+        "tags": [
+          "identify"
+        ],
+        "x-permission": "member",
+        "x-scope": "library:read"
       }
     },
     "/api/v2/identify/runs": {

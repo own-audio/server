@@ -69,6 +69,15 @@ impl<'a> Identify<'a> {
         }
     }
 
+    /// Every release a recording is on, to choose the edition by hand. The public
+    /// API's answer is not read for this: empty, and the console then offers none.
+    pub async fn recording_releases(&self, mb_recording_id: &str) -> anyhow::Result<Vec<RecordingRelease>> {
+        match self {
+            Self::Mirror(m) => m.recording_releases(mb_recording_id).await,
+            Self::Public(_) => Ok(Vec::new()),
+        }
+    }
+
     /// [`Self::recording`], its release chosen with the edition preferences.
     pub async fn recording_preferring(&self, mb_recording_id: &str, mb_release_id: Option<&str>, prefer: &Prefer) -> anyhow::Result<RecordingDetail> {
         match self {
@@ -112,6 +121,34 @@ impl<'a> Identify<'a> {
 }
 
 use serde::{Deserialize, Serialize};
+
+/// One release a recording is on, as music-metadata lists them: what tells an
+/// edition from another and where on it the recording sits.
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct RecordingRelease {
+    pub mb_release_id: String,
+    pub mb_release_group_id: String,
+    pub title: String,
+    /// What MusicBrainz says tells this edition apart: "deluxe edition".
+    pub disambiguation: Option<String>,
+    pub artist: Option<String>,
+    /// Official, Promotion, Bootleg, Pseudo-Release.
+    pub status: Option<String>,
+    pub release_type: Option<String>,
+    #[serde(default)]
+    pub secondary_types: Vec<String>,
+    pub country: Option<String>,
+    /// Its earliest date, as MusicBrainz writes partial dates.
+    pub date: Option<String>,
+    #[serde(default)]
+    pub formats: Vec<String>,
+    pub barcode: Option<String>,
+    pub disc: i32,
+    pub position: i32,
+    pub track_count: i32,
+    pub duration_ms: Option<u64>,
+    pub cover_art_url: Option<String>,
+}
 
 /// Which edition stands for a recording or an album when several fit equally:
 /// the first listed country (MusicBrainz's codes: ISO 3166-1, XE Europe, XW
@@ -310,6 +347,9 @@ pub struct RecordingDetail {
     pub album_artist: Option<String>,
     #[serde(default)]
     pub mb_release_group_id: Option<String>,
+    /// The disc of the chosen release the recording is on.
+    #[serde(default)]
+    pub disc_number: Option<i32>,
     /// Length, the release's and the release group's first dates, the work and its
     /// composers, as on a candidate. `None` from a metadata service older than 2026-11-28.
     #[serde(default)]

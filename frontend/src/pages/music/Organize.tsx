@@ -27,6 +27,8 @@ import {
   type OrganizeFilter,
   type OrganizeTrack,
   type RecordingCandidate,
+  type RecordingRelease,
+  recordingReleases,
   type ReleaseCandidate,
   type TrackFields,
 } from "../../api/organize";
@@ -719,35 +721,8 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
                 </span>
               </button>
               {open === c && (
-                <div className="space-y-2 border-t border-border p-2">
-                  <div className="flex items-center gap-2 text-xs text-muted">
-                    <span className="w-16">{t("music.organize.mb.cover")}</span>
-                    <Cover kind="music" src={songCover} alt="" aspect="square" className="h-12 w-12 rounded-md" />
-                    <span aria-hidden>→</span>
-                    <CoverArchiveThumb release={c.mb_release_id} size={48} />
-                  </div>
-                  <Compare
-                    rows={[
-                      ["title", song.title, c.title],
-                      ["artist", song.artist, c.artist],
-                      ["album", song.album, c.album],
-                      ["year", song.year?.slice(0, 4), y],
-                      ["track_number", song.track_number, c.track_number],
-                      ["length", clock(song.duration_secs), c.duration_ms ? clock(c.duration_ms / 1000) : null],
-                    ]}
-                  />
-                  <p className="text-xs text-muted">{t("music.organize.mb.libraryOnly")}</p>
-                  <div className="flex items-center gap-3">
-                    <Button size="sm" icon={<Check className="h-4 w-4" />} loading={apply.isPending}
-                      onClick={() => apply.mutate({ recording: c.mb_recording_id, release: c.mb_release_id })}>
-                      {t("music.organize.mb.use")}
-                    </Button>
-                    <a className="text-xs text-accent hover:underline" target="_blank" rel="noreferrer"
-                      href={`https://musicbrainz.org/recording/${c.mb_recording_id}`}>
-                      {t("music.organize.mb.openMb")}
-                    </a>
-                  </div>
-                </div>
+                <CandidateDetail song={song} candidate={c} songCover={songCover} applying={apply.isPending}
+                  onUse={(release) => apply.mutate({ recording: c.mb_recording_id, release })} />
               )}
             </li>
           );
@@ -757,6 +732,111 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
         <div className="flex-1"><Input className="h-9" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("music.organize.mb.link")} aria-label={t("music.organize.mb.link")} /></div>
         <Button type="submit" size="sm" variant="secondary" disabled={!link.trim()}>{t("music.organize.mb.use")}</Button>
       </form>
+    </div>
+  );
+}
+
+/** The file's album names an edition of `title` ("21 (Deluxe Edition)" for "21"). */
+function keepsAlbum(file: string | null | undefined, title: string | null | undefined): boolean {
+  return !!file && !!title && /[([]/.test(file) && sameAlbum(file, title) && file.trim().toLowerCase() !== title.trim().toLowerCase();
+}
+
+/** Whether a release puts the recording where the file says it is. */
+function sameSpot(song: OrganizeTrack, r: RecordingRelease): boolean {
+  // A file with no disc number ("Bonus CD" in the album, nothing in the tag) can be on any disc.
+  return song.track_number != null && song.track_number === r.position && (song.disc_number == null || song.disc_number === r.disc);
+}
+
+/** A candidate opened: which of its releases, both covers, the fields side by side, Use. */
+function CandidateDetail({ song, candidate: c, songCover, applying, onUse }: {
+  song: OrganizeTrack;
+  candidate: RecordingCandidate;
+  songCover: string | null;
+  applying: boolean;
+  onUse: (release: string | null) => void;
+}) {
+  const { t } = useT();
+  const tx = loose(t);
+  const releases = useQuery({ queryKey: ["recording-releases", c.mb_recording_id], queryFn: () => recordingReleases(c.mb_recording_id), staleTime: 300_000 });
+  // The file's own release first: where its number and album agree, else the candidate's.
+  const fits = (r: RecordingRelease) => sameSpot(song, r) && sameAlbum(song.album ?? "", r.title);
+  const list = [...(releases.data ?? [])].sort((a, b) => Number(fits(b)) - Number(fits(a)));
+  const initial = list.find(fits)?.mb_release_id ?? c.mb_release_id ?? list[0]?.mb_release_id ?? null;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const chosenId = picked ?? initial;
+  const chosen = list.find((r) => r.mb_release_id === chosenId);
+  const shown = all || list.length <= 5 ? list : [...list.slice(0, 5), ...list.slice(5).filter((r) => r.mb_release_id === chosenId)];
+  const y = firstYear(c);
+  return (
+    <div className="space-y-2 border-t border-border p-2">
+      {list.length > 1 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium">{t("music.organize.mb.releases", { count: list.length })}</p>
+          <p className="text-xs text-muted">{t("music.organize.mb.releasesHint")}</p>
+          <ul className="space-y-1">
+            {shown.map((r) => {
+              const off = song.duration_secs && r.duration_ms ? Math.round(r.duration_ms / 1000 - song.duration_secs) : null;
+              const kinds = [...(r.status && r.status !== "Official" ? [r.status.toLowerCase()] : []), ...(r.secondary_types ?? []).map((k) => k.toLowerCase())];
+              return (
+                <li key={`${r.mb_release_id}/${r.disc}/${r.position}`}>
+                  <button type="button" onClick={() => setPicked(r.mb_release_id)}
+                    className={cn("flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-xs hover:bg-bg-alt",
+                      r.mb_release_id === chosenId ? "border-accent bg-bg-alt" : "border-transparent")}>
+                    <CoverArchiveThumb release={r.mb_release_id} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1">
+                        <span className="font-medium">{r.title}</span>
+                        {r.disambiguation && <span className="text-muted">({r.disambiguation})</span>}
+                        {fits(r) && <Pill tone="success">{t("music.organize.mb.matchesFile")}</Pill>}
+                        {kinds.map((k) => (
+                          <Pill key={k} tone={k === "bootleg" || k === "live" ? "warning" : "neutral"}>
+                            {k === "bootleg" ? t("music.organize.mb.status.bootleg") : KNOWN_KINDS.includes(k) ? tx(`music.organize.mb.type.${k}`) : k}
+                          </Pill>
+                        ))}
+                      </span>
+                      <span className="block text-muted">
+                        {[r.country, r.date, (r.formats ?? []).join(" + "), t("music.organize.mb.position", { disc: r.disc, track: r.position })].filter(Boolean).join(" · ")}
+                        {off !== null && <span className={cn("ml-1 tabular-nums", Math.abs(off) <= 3 ? "text-success-text" : Math.abs(off) > 10 ? "text-warning" : "")}>({off > 0 ? "+" : off < 0 ? "−" : "±"}{Math.abs(off)} s)</span>}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {!all && list.length > 5 && (
+            <button type="button" className="text-xs text-accent hover:underline" onClick={() => setAll(true)}>{t("music.organize.mb.showAll", { count: list.length })}</button>
+          )}
+        </div>
+      )}
+      <div className="flex items-center gap-2 text-xs text-muted">
+        <span className="w-16">{t("music.organize.mb.cover")}</span>
+        <Cover kind="music" src={songCover} alt="" aspect="square" className="h-12 w-12 rounded-md" />
+        <span aria-hidden>→</span>
+        <CoverArchiveThumb release={chosenId} size={48} />
+      </div>
+      <Compare
+        rows={[
+          ["title", song.title, c.title],
+          ["artist", song.artist, c.artist],
+          // An album the file names as an edition of this one keeps its name (as the server does).
+          ["album", song.album, keepsAlbum(song.album, chosen?.title ?? c.album) ? song.album : chosen?.title ?? c.album],
+          ["year", song.year?.slice(0, 4), y],
+          ["disc_number", song.disc_number, chosen?.disc ?? null],
+          ["track_number", song.track_number, chosen?.position ?? c.track_number],
+          ["length", clock(song.duration_secs), c.duration_ms ? clock(c.duration_ms / 1000) : null],
+        ]}
+      />
+      <p className="text-xs text-muted">{t("music.organize.mb.libraryOnly")}</p>
+      <div className="flex items-center gap-3">
+        <Button size="sm" icon={<Check className="h-4 w-4" />} loading={applying} onClick={() => onUse(chosenId)}>
+          {t("music.organize.mb.use")}
+        </Button>
+        <a className="text-xs text-accent hover:underline" target="_blank" rel="noreferrer" href={`https://musicbrainz.org/recording/${c.mb_recording_id}`}>
+          {t("music.organize.mb.openMb")}
+        </a>
+      </div>
     </div>
   );
 }

@@ -257,6 +257,7 @@ pub fn router(limits: &Limiters) -> OpenApiRouter<AppState> {
         .routes(routes!(identify::quote))
         .routes(routes!(identify::revert_track, identify::identify_track))
         .routes(map(routes!(identify::search_track), |m| limits.outbound.apply(m)))
+        .routes(map(routes!(identify::recording_releases), |m| limits.outbound.apply(m)))
         .routes(routes!(identify::alternatives))
         .routes(map(routes!(identify::search_proposal), |m| limits.outbound.apply(m)))
         .routes(map(routes!(identify::choose_recording), |m| limits.outbound.apply(m)))
