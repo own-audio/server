@@ -1224,7 +1224,7 @@
   "music.organize.mb.lowMatchNoSound": "{percent} % como mucho: ninguna encaja bien. Corrige las palabras o pega un enlace de musicbrainz.org.",
   "music.organize.mb.manyHint": "{count, plural, one {# canción seleccionada.} many {# de canciones seleccionadas.} other {# canciones seleccionadas.}} Busca a qué publicación pertenecen y luego comprueba qué archivo es cada pista.",
   "music.organize.mb.matchesFile": "Coincide con tu archivo",
-  "music.organize.mb.noFingerprint": "La canción aún no tiene huella. Vuelve a intentarlo en unos minutos.",
+  "music.organize.mb.noFingerprint": "No se puede hacer una huella de este archivo: quizá está dañado o es demasiado corto.",
   "music.organize.mb.nothing": "No se ha encontrado nada. Prueba con menos palabras o con otras.",
   "music.organize.mb.nothingSound": "AcoustID no conoce este sonido.",
   "music.organize.mb.now": "Ahora",

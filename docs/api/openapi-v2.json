@@ -34068,7 +34068,7 @@
     },
     "/api/v2/tracks/{id}/identity/sound": {
       "post": {
-        "description": "Recognise one of your tracks by its sound: its fingerprint goes to AcoustID,\nwhich names the MusicBrainz recordings it matches, each with AcoustID's score as\n`match_percent`, best first (revision 22). For a song whose tags and names say\nnothing, or whose search found nothing convincing. `409 no_fingerprint` while the\nserver has not fingerprinted the song yet; `501` without an AcoustID key.",
+        "description": "Recognise one of your tracks by its sound: its fingerprint goes to AcoustID,\nwhich names the MusicBrainz recordings it matches, each with AcoustID's score as\n`match_percent`, best first (revision 22). For a song whose tags and names say\nnothing, or whose search found nothing convincing. A song not fingerprinted yet\nis fingerprinted first; `409 no_fingerprint` says why when its file cannot be\n(damaged, too short); `501` without an AcoustID key or a way to fingerprint.",
         "operationId": "identify_sound_track",
         "parameters": [
           {
@@ -34130,7 +34130,7 @@
                 }
               }
             },
-            "description": "`no_fingerprint`: not fingerprinted yet"
+            "description": "`no_fingerprint`: no fingerprint can be made of the file"
           },
           "429": {
             "content": {

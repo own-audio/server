@@ -5183,14 +5183,14 @@
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
   "music.organize.mb.noFingerprint": {
-    "en": "The song has no fingerprint yet. Try again in a few minutes.",
-    "cs": "Skladba ještě nemá otisk. Zkus to za pár minut.",
-    "sk": "Skladba ešte nemá odtlačok. Skús to o pár minút.",
-    "hu": "A dalnak még nincs ujjlenyomata. Próbáld újra pár perc múlva.",
-    "de": "Der Titel hat noch keinen Fingerabdruck. Versuche es in ein paar Minuten noch einmal.",
-    "fr": "Le morceau n'a pas encore d'empreinte. Réessayez dans quelques minutes.",
-    "es": "La canción aún no tiene huella. Vuelve a intentarlo en unos minutos.",
-    "it": "Il brano non ha ancora un'impronta. Riprova tra qualche minuto.",
+    "en": "No fingerprint can be made of this file: it may be damaged or too short.",
+    "cs": "Ze souboru nejde udělat otisk: je nejspíš poškozený nebo moc krátký.",
+    "sk": "Zo súboru sa nedá urobiť odtlačok: je asi poškodený alebo príliš krátky.",
+    "hu": "Ebből a fájlból nem készíthető ujjlenyomat: valószínűleg sérült vagy túl rövid.",
+    "de": "Aus dieser Datei lässt sich kein Fingerabdruck machen: Sie ist wohl beschädigt oder zu kurz.",
+    "fr": "Impossible de faire une empreinte de ce fichier : il est sans doute endommagé ou trop court.",
+    "es": "No se puede hacer una huella de este archivo: quizá está dañado o es demasiado corto.",
+    "it": "Non si può ricavare un'impronta da questo file: forse è danneggiato o troppo corto.",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
   "music.organize.mb.percent": {

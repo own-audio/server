@@ -866,15 +866,16 @@ pub async fn search_track(family: FamilyContext, State(state): State<AppState>, 
 /// Recognise one of your tracks by its sound: its fingerprint goes to AcoustID,
 /// which names the MusicBrainz recordings it matches, each with AcoustID's score as
 /// `match_percent`, best first (revision 22). For a song whose tags and names say
-/// nothing, or whose search found nothing convincing. `409 no_fingerprint` while the
-/// server has not fingerprinted the song yet; `501` without an AcoustID key.
+/// nothing, or whose search found nothing convincing. A song not fingerprinted yet
+/// is fingerprinted first; `409 no_fingerprint` says why when its file cannot be
+/// (damaged, too short); `501` without an AcoustID key or a way to fingerprint.
 #[utoipa::path(post, path = "/tracks/{id}/identity/sound", tag = "identify", security(("bearer" = [])),
     extensions(("x-permission" = json!("owner"))),
     params(("id" = Uuid, Path)),
     responses((status = 200, body = Candidates),
         (status = 403, description = "Not the track's owner", body = crate::v2::problem::ProblemBody),
         (status = 404, body = crate::v2::problem::ProblemBody),
-        (status = 409, description = "`no_fingerprint`: not fingerprinted yet", body = crate::v2::problem::ProblemBody),
+        (status = 409, description = "`no_fingerprint`: no fingerprint can be made of the file", body = crate::v2::problem::ProblemBody),
         (status = 501, description = "`feature_unavailable`: no AcoustID key", body = crate::v2::problem::ProblemBody)))]
 pub async fn sound_track(family: FamilyContext, State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Json<Candidates>, Problem> {
     own_track(&state, &family, id).await?;
@@ -883,8 +884,24 @@ pub async fn sound_track(family: FamilyContext, State(state): State<AppState>, P
     };
     let source = source(&state)?;
     let track = db::music::find_track_owned(state.db(), id, family.user_id).await?.ok_or_else(Problem::not_found)?;
-    let Some((_, fingerprint, duration)) = db::identify::fingerprints(state.db(), &[id]).await?.pop() else {
-        return Err(Problem::new(StatusCode::CONFLICT, "no_fingerprint").detail("the server has not fingerprinted this song yet"));
+    // Not fingerprinted yet (the job comes to it later, or only for songs a run left
+    // unfound): made now, a fraction of a second for most songs.
+    let mut found = db::identify::fingerprints(state.db(), &[id]).await?.pop();
+    if found.is_none() && crate::music::fingerprint::available().await {
+        crate::music::fingerprint::fingerprint_now(state.db(), state.storage(), id).await?;
+        found = db::identify::fingerprints(state.db(), &[id]).await?.pop();
+    }
+    let Some((_, fingerprint, duration)) = found else {
+        let why: Option<String> = sqlx::query_scalar("SELECT error FROM track_fingerprints WHERE track_id = $1")
+            .bind(id)
+            .fetch_optional(state.db())
+            .await
+            .map_err(anyhow::Error::from)?
+            .flatten();
+        return Err(match why {
+            Some(why) => Problem::new(StatusCode::CONFLICT, "no_fingerprint").detail(format!("no fingerprint can be made of this file: {why}")),
+            None => crate::v2::account::unavailable("identify_by_sound", "this server cannot make acoustic fingerprints"),
+        });
     };
     let file = matching::FileTrack {
         id,

@@ -119,6 +119,11 @@ semver. Each release states the **API contract revision** it serves
   says the title names nothing and offers Recognise by sound; with an artist or album typed it
   searches by those, the title left out of the percent. v2 (revision 22): `generic_title` on a
   search's answer.
+- Fingerprints without an ffmpeg built with Chromaprint: Chromaprint's own `fpcalc`
+  (`brew install chromaprint`) makes the same ones, without the loudness and decode checks
+  ffmpeg's pass adds. Recognising one song by its sound fingerprints it on the spot when the
+  background job has not yet (half a second for a song); `409 no_fingerprint` now says why a
+  file cannot be fingerprinted.
 
 ### Fixed
 

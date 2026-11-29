@@ -1224,7 +1224,7 @@
   "music.organize.mb.lowMatchNoSound": "{percent}% at best: none of these fits well. Correct the words, or paste a link from musicbrainz.org.",
   "music.organize.mb.manyHint": "{count, plural, one {# song selected.} other {# songs selected.}} Find the release they are, then check which file is which track.",
   "music.organize.mb.matchesFile": "Matches your file",
-  "music.organize.mb.noFingerprint": "The song has no fingerprint yet. Try again in a few minutes.",
+  "music.organize.mb.noFingerprint": "No fingerprint can be made of this file: it may be damaged or too short.",
   "music.organize.mb.nothing": "Nothing found. Try fewer or other words.",
   "music.organize.mb.nothingSound": "AcoustID doesn't know this sound.",
   "music.organize.mb.now": "Now",

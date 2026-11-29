@@ -1224,7 +1224,7 @@
   "music.organize.mb.lowMatchNoSound": "Nejvýš {percent} %: žádná možnost nesedí dobře. Oprav slova, nebo vlož odkaz z musicbrainz.org.",
   "music.organize.mb.manyHint": "{count, plural, one {Vybrána # skladba.} few {Vybrány # skladby.} other {Vybráno # skladeb.}} Najděte vydání, ze kterého jsou, a zkontrolujte, který soubor je která stopa.",
   "music.organize.mb.matchesFile": "Sedí s tvým souborem",
-  "music.organize.mb.noFingerprint": "Skladba ještě nemá otisk. Zkus to za pár minut.",
+  "music.organize.mb.noFingerprint": "Ze souboru nejde udělat otisk: je nejspíš poškozený nebo moc krátký.",
   "music.organize.mb.nothing": "Nic nenalezeno. Zkuste méně slov nebo jiná.",
   "music.organize.mb.nothingSound": "AcoustID tenhle zvuk nezná.",
   "music.organize.mb.now": "Teď",

@@ -1224,7 +1224,7 @@
   "music.organize.mb.lowMatchNoSound": "Legfeljebb {percent}%: egyik sem illik jól. Javítsd a szavakat, vagy illessz be egy musicbrainz.org-linket.",
   "music.organize.mb.manyHint": "{count, plural, one {# szám kijelölve.} other {# szám kijelölve.}} Keresse meg a kiadásukat, majd ellenőrizze, melyik fájl melyik szám.",
   "music.organize.mb.matchesFile": "Egyezik a fájloddal",
-  "music.organize.mb.noFingerprint": "A dalnak még nincs ujjlenyomata. Próbáld újra pár perc múlva.",
+  "music.organize.mb.noFingerprint": "Ebből a fájlból nem készíthető ujjlenyomat: valószínűleg sérült vagy túl rövid.",
   "music.organize.mb.nothing": "Nincs találat. Próbálkozzon kevesebb vagy más szavakkal.",
   "music.organize.mb.nothingSound": "Az AcoustID nem ismeri ezt a hangot.",
   "music.organize.mb.now": "Most",

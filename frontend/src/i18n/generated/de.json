@@ -1224,7 +1224,7 @@
   "music.organize.mb.lowMatchNoSound": "Höchstens {percent} %: Nichts passt gut. Korrigiere die Wörter oder füge einen Link von musicbrainz.org ein.",
   "music.organize.mb.manyHint": "{count, plural, one {# Titel ausgewählt.} other {# Titel ausgewählt.}} Finde die Veröffentlichung, zu der sie gehören, und prüf dann, welche Datei welcher Titel ist.",
   "music.organize.mb.matchesFile": "Passt zu deiner Datei",
-  "music.organize.mb.noFingerprint": "Der Titel hat noch keinen Fingerabdruck. Versuche es in ein paar Minuten noch einmal.",
+  "music.organize.mb.noFingerprint": "Aus dieser Datei lässt sich kein Fingerabdruck machen: Sie ist wohl beschädigt oder zu kurz.",
   "music.organize.mb.nothing": "Nichts gefunden. Versuch es mit weniger oder anderen Wörtern.",
   "music.organize.mb.nothingSound": "AcoustID kennt diesen Klang nicht.",
   "music.organize.mb.now": "Jetzt",

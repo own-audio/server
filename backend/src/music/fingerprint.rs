@@ -32,35 +32,62 @@ const STUB_SECS: i32 = 2;
 /// decodes to exact zeros, and a player would play two minutes of nothing.
 const SILENCE_DB: f64 = -80.0;
 
-/// Whether this machine's ffmpeg has the Chromaprint muxer, asked once. Images
-/// built from `backend/Dockerfile` have it; a binary run outside the image may
-/// find an ffmpeg without it (Homebrew's, for one), and then every song would
-/// fail the same way — no fingerprints rather than a quarantined library.
+/// What makes fingerprints on this machine: ffmpeg with Chromaprint (the image's),
+/// else Chromaprint's own `fpcalc` (`brew install chromaprint`), which makes the
+/// same fingerprints but without the loudness and decode checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+    Ffmpeg,
+    Fpcalc,
+}
+
+/// Whether this machine can fingerprint, and with what, asked once. Images built
+/// from `backend/Dockerfile` have ffmpeg with Chromaprint; a binary run outside
+/// the image may find an ffmpeg without it (Homebrew's, for one), and then every
+/// song would fail the same way — no fingerprints rather than a quarantined library.
 pub async fn available() -> bool {
-    static AVAILABLE: tokio::sync::OnceCell<bool> = tokio::sync::OnceCell::const_new();
-    *AVAILABLE
+    tool().await.is_some()
+}
+
+pub async fn tool() -> Option<Tool> {
+    static TOOL: tokio::sync::OnceCell<Option<Tool>> = tokio::sync::OnceCell::const_new();
+    *TOOL
         .get_or_init(|| async {
-            let probe = Command::new("ffmpeg")
-                .args(["-hide_banner", "-nostdin", "-muxers"])
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .kill_on_drop(true)
-                .output();
-            let found = match tokio::time::timeout(Duration::from_secs(10), probe).await {
-                Ok(Ok(out)) => lists_chromaprint(&out.stdout),
-                _ => false,
-            };
-            if !found {
-                tracing::warn!(
-                    "ffmpeg has no Chromaprint (the `chromaprint` muxer): acoustic fingerprints are off, \
-                     as with FINGERPRINT__MODE=off. The server's image includes it; elsewhere, use an \
-                     ffmpeg built with --enable-chromaprint"
-                );
+            if ffmpeg_has_chromaprint().await {
+                return Some(Tool::Ffmpeg);
             }
-            found
+            let fpcalc = Command::new("fpcalc").arg("-version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).status();
+            if matches!(tokio::time::timeout(Duration::from_secs(10), fpcalc).await, Ok(Ok(s)) if s.success()) {
+                tracing::info!("ffmpeg has no Chromaprint: fingerprints are made with fpcalc");
+                return Some(Tool::Fpcalc);
+            }
+            tracing::warn!(
+                "neither ffmpeg with Chromaprint nor fpcalc: acoustic fingerprints are off, as with \
+                 FINGERPRINT__MODE=off. The server's image includes it; elsewhere, install chromaprint"
+            );
+            None
         })
         .await
+}
+
+async fn ffmpeg_has_chromaprint() -> bool {
+    let probe = Command::new("ffmpeg")
+        .args(["-hide_banner", "-nostdin", "-muxers"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    match tokio::time::timeout(Duration::from_secs(10), probe).await {
+        Ok(Ok(out)) => lists_chromaprint(&out.stdout),
+        _ => false,
+    }
+}
+
+/// `fpcalc`'s answer (`DURATION=…`, `FINGERPRINT=…`): the compressed base64
+/// fingerprint, the same form ffmpeg's muxer writes.
+fn fpcalc_fingerprint(stdout: &[u8]) -> Option<String> {
+    String::from_utf8_lossy(stdout).lines().find_map(|l| l.strip_prefix("FINGERPRINT=").map(|f| f.trim().to_string())).filter(|f| !f.is_empty())
 }
 
 /// Whether `ffmpeg -muxers` lists `chromaprint` (lines like `  E  chromaprint  Chromaprint`).
@@ -173,10 +200,16 @@ pub async fn execute(pool: &PgPool, storage: &ObjectStore, job: &crate::jobs::mo
         .and_then(|v| v.as_str())
         .context("missing track_id in payload")?
         .parse()?;
-    if !available().await {
+    fingerprint_now(pool, storage, track_id).await
+}
+
+/// Fingerprint one song now: the job's work, and what recognising a song by its
+/// sound does when the job has not got to it yet.
+pub async fn fingerprint_now(pool: &PgPool, storage: &ObjectStore, track_id: Uuid) -> anyhow::Result<()> {
+    let Some(tool) = tool().await else {
         // Queued before the probe said no; leave the song unfingerprinted and untouched.
         return Ok(());
-    }
+    };
     let Some(source) = db::fingerprints::source(pool, track_id).await? else {
         // Deleted or trashed since it was queued.
         return Ok(());
@@ -193,6 +226,24 @@ pub async fn execute(pool: &PgPool, storage: &ObjectStore, job: &crate::jobs::mo
         Some(path) => path?.to_string_lossy().into_owned(),
         None => storage.internal_get_url(&source.object_key, LINK_SECS).await?,
     };
+    if tool == Tool::Fpcalc {
+        let run = Command::new("fpcalc")
+            .args(["-length", SECONDS, &input])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .output();
+        let out = tokio::time::timeout(TIMEOUT, run).await.context("fpcalc timed out")?.context("could not run fpcalc")?;
+        return match fpcalc_fingerprint(&out.stdout).filter(|_| out.status.success()) {
+            Some(fingerprint) => db::fingerprints::save(pool, track_id, &source, Some(&fingerprint), None).await,
+            None => {
+                let why = reason(&out.stderr);
+                tracing::info!(%track_id, reason = %why, "no fingerprint: fpcalc could not read the file");
+                db::fingerprints::save(pool, track_id, &source, None, Some(&why)).await
+            }
+        };
+    }
     let run = Command::new("ffmpeg")
         .args(ffmpeg_args(&input))
         .stdin(Stdio::null())
@@ -376,6 +427,12 @@ mod tests {
                 x as u32
             })
             .collect()
+    }
+
+    #[test]
+    fn fpcalc_answers_with_the_fingerprint_line() {
+        assert_eq!(super::fpcalc_fingerprint(b"DURATION=263\nFINGERPRINT=AQADtEmS\n").as_deref(), Some("AQADtEmS"));
+        assert_eq!(super::fpcalc_fingerprint(b"ERROR: could not open"), None);
     }
 
     #[test]

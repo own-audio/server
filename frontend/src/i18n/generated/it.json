@@ -1224,7 +1224,7 @@
   "music.organize.mb.lowMatchNoSound": "Al massimo {percent}%: nessuna corrisponde bene. Correggi le parole o incolla un link da musicbrainz.org.",
   "music.organize.mb.manyHint": "{count, plural, one {# brano selezionato.} many {# di brani selezionati.} other {# brani selezionati.}} Trova la pubblicazione a cui appartengono, poi controlla quale file corrisponde a quale traccia.",
   "music.organize.mb.matchesFile": "Corrisponde al tuo file",
-  "music.organize.mb.noFingerprint": "Il brano non ha ancora un'impronta. Riprova tra qualche minuto.",
+  "music.organize.mb.noFingerprint": "Non si può ricavare un'impronta da questo file: forse è danneggiato o troppo corto.",
   "music.organize.mb.nothing": "Nessun risultato. Prova con meno parole o con parole diverse.",
   "music.organize.mb.nothingSound": "AcoustID non conosce questo suono.",
   "music.organize.mb.now": "Ora",
