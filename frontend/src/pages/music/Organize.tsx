@@ -190,7 +190,13 @@ export default function OrganizePage() {
           <section className="flex min-h-0 flex-col border-border lg:border-x">
             <div className="flex flex-wrap items-center gap-2 border-b border-border p-2">
               <div className="min-w-[12rem] flex-1">
-                <Input className="h-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("music.organize.search")} aria-label={t("music.organize.search")} />
+                <Input className="h-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("music.organize.search")} aria-label={t("music.organize.search")}
+                  trailing={search ? (
+                    <button type="button" onClick={() => setSearch("")} aria-label={t("common.action.clear")} title={t("common.action.clear")}
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-bg-alt hover:text-fg">
+                      <X className="h-4 w-4" />
+                    </button>
+                  ) : undefined} />
               </div>
               <span className="text-xs text-muted">{t("music.organize.count", { shown: rows.length, total })}</span>
               {chosen.length > 0 && (

@@ -113,6 +113,7 @@ semver. Each release states the **API contract revision** it serves
   Search MusicBrainz is the panel's main button now. v2 (revision 22):
   `POST /tracks/{id}/identity/sound` and `match_percent` on candidates; v1 (revision 30):
   `features.identify_by_sound`.
+- Organizer: a × in the search field clears it.
 
 ### Fixed
 
