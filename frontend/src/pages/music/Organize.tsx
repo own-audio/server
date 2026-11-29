@@ -878,7 +878,7 @@ function CandidateDetail({ song, candidate: c, songCover, applying, onUse }: {
         <span className="w-16">{t("music.organize.mb.cover")}</span>
         <Cover kind="music" src={songCover} alt="" aspect="square" className="h-12 w-12 rounded-md" />
         <span aria-hidden>→</span>
-        <CoverArchiveThumb release={chosenId} size={48} />
+        <CoverArchiveThumb release={chosenId} group={chosen?.mb_release_group_id} size={48} />
       </div>
       <Compare
         rows={[

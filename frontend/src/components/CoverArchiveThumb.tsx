@@ -19,7 +19,12 @@ export function CoverArchiveThumb({ release, group, size = 40, className }: {
   className?: string;
 }) {
   const urls = coverArchiveFronts(release, group);
-  const [i, setI] = useState(0);
+  // Which of the URLs failed, for these URLs only: another release shown in the same
+  // place starts again from its own front, not from where the last one gave up.
+  const sig = urls.join(" ");
+  const [failed, setFailed] = useState({ sig, i: 0 });
+  const i = failed.sig === sig ? failed.i : 0;
+  const setI = (next: (n: number) => number) => setFailed({ sig, i: next(i) });
   const box = { width: size, height: size };
   if (i >= urls.length) {
     return (
