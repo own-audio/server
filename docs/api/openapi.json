@@ -18693,6 +18693,10 @@
             "format": "int32",
             "minimum": 0
           },
+          "isrc_match": {
+            "type": "boolean",
+            "description": "MusicBrainz lists the file's ISRC for this recording (asked with\n[`Identify::identify_hinted`]); older services leave it out."
+          },
           "album_artist": {
             "type": [
               "string",
@@ -18736,6 +18740,13 @@
               "string",
               "null"
             ]
+          },
+          "mb_composer_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The composers' MusicBrainz ids, \"; \"-separated in `composer`'s order."
           }
         }
       },

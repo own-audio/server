@@ -13,6 +13,8 @@ import {
   chooseEdition,
   chooseRecording,
   createRun,
+  getPrefer,
+  setPrefer,
   deleteRun,
   getGroup,
   getRun,
@@ -186,6 +188,7 @@ function RunsPage() {
         <Button icon={<ScanSearch className="h-4 w-4" />} loading={start.isPending} onClick={() => start.mutate()}>
           {t("music.identifyRuns.start")}
         </Button>
+        <PreferFields />
       </div>
 
       {runs.isLoading ? (
@@ -292,6 +295,26 @@ function RunPage({ runId }: { runId: string }) {
 function isTyping(el: EventTarget | null): boolean {
   return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
     || !!(el as HTMLElement | null)?.isContentEditable;
+}
+
+/** Which edition a run prefers when several fit equally; remembered in this browser. */
+function PreferFields() {
+  const { t } = useT();
+  const [v, setV] = useState(getPrefer);
+  const change = (next: typeof v) => {
+    setV(next);
+    setPrefer(next);
+  };
+  return (
+    <div className="flex w-full flex-wrap gap-3" title={t("music.identifyRuns.prefer.hint")}>
+      <div className="min-w-[10rem] flex-1">
+        <Input label={t("music.identifyRuns.prefer.countries")} placeholder="CZ, XE" value={v.countries} onChange={(e) => change({ ...v, countries: e.target.value })} />
+      </div>
+      <div className="min-w-[10rem] flex-1">
+        <Input label={t("music.identifyRuns.prefer.formats")} placeholder="cd, digital" value={v.formats} onChange={(e) => change({ ...v, formats: e.target.value })} />
+      </div>
+    </div>
+  );
 }
 
 /** Whether accepting only fills what songs lack; remembered in this browser. */

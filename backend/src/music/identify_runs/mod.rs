@@ -16,7 +16,7 @@ pub mod names;
 use crate::app::AppConfig;
 use crate::db;
 use crate::hooks::Hooks;
-use crate::metadata::{Identify, mirror::AlbumTrackQuery};
+use crate::metadata::{Identify, Prefer, mirror::AlbumTrackQuery};
 use anyhow::Context;
 use matching::{Class, FileTrack, Proposal};
 use serde::Deserialize;
@@ -76,9 +76,10 @@ pub async fn execute(pool: &PgPool, config: &AppConfig, hooks: &dyn Hooks, job: 
         plan_groups(pool, &run).await?;
     }
     db::identify::set_status(pool, run_id, "running", None).await?;
+    let prefer = run_prefer(&run, config);
 
     for group in db::identify::pending_groups(pool, run_id, STEP).await? {
-        if let Err(e) = look_up(pool, &source, acoustid.as_ref(), &run, &group).await {
+        if let Err(e) = look_up(pool, &source, acoustid.as_ref(), &run, &group, &prefer).await {
             // The source refused or is unreachable: pause, then try the same group again.
             let level = run.backoff_level + 1;
             if level > MAX_BACKOFF_LEVEL {
@@ -100,6 +101,11 @@ pub async fn execute(pool: &PgPool, config: &AppConfig, hooks: &dyn Hooks, job: 
         enqueue_step(pool, run_id, None).await?;
     }
     Ok(())
+}
+
+/// The edition preferences a run uses: those it was started with, else the server's.
+pub fn run_prefer(run: &db::identify::Run, config: &AppConfig) -> Prefer {
+    run.prefer.clone().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_else(|| config.identify.prefer())
 }
 
 fn backoff(level: i16) -> Duration {
@@ -287,6 +293,8 @@ fn file_track(t: &db::identify::ScopeTrack) -> FileTrack {
         disc_number: t.disc_number,
         duration_ms: t.duration_secs.map(|s| s as u64 * 1000),
         from_names: t.from_names,
+        isrc: t.isrc.clone(),
+        barcode: t.barcode.clone(),
     }
 }
 
@@ -297,6 +305,7 @@ async fn look_up(
     acoustid: Option<&crate::metadata::acoustid::AcoustId>,
     run: &db::identify::Run,
     group: &db::identify::Group,
+    prefer: &Prefer,
 ) -> anyhow::Result<()> {
     let found = load(pool, run.user_id, &group.track_ids).await?;
     // The group's own order; a track deleted since the run started is left out.
@@ -318,7 +327,9 @@ async fn look_up(
     if let (true, Some(artist), Some(album)) = (group.kind == "album", artist, album) {
         let queries: Vec<AlbumTrackQuery> =
             files.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms }).collect();
-        candidates = source.identify_album(&artist, Some(&album), queries).await?;
+        // The barcode most of the files carry names the release outright.
+        let barcode = most_common(files.iter().map(|f| f.barcode.as_deref()));
+        candidates = source.identify_album_hinted(&artist, Some(&album), queries, barcode.as_deref(), prefer).await?;
         // An album that holds under half the group is not what the group is —
         // an unofficial compilation's songs each come from another record — so
         // its songs are looked up one by one instead.
@@ -350,7 +361,7 @@ async fn look_up(
             continue;
         }
         let found = source
-            .identify(Some(&f.title), f.artist.as_deref(), f.album.as_deref(), f.duration_ms, TRACK_CANDIDATES)
+            .identify_hinted(Some(&f.title), f.artist.as_deref(), f.album.as_deref(), f.duration_ms, TRACK_CANDIDATES, f.isrc.as_deref(), prefer)
             .await?;
         proposals.push(matching::track_proposal(f, &found));
         alternatives.insert(f.id, serde_json::to_value(&found)?);
@@ -358,14 +369,14 @@ async fn look_up(
 
     // Nothing in the tags or names found it: ask AcoustID by the song's sound.
     if let Some(acoustid) = acoustid {
-        by_sound(pool, source, acoustid, &files, &mut proposals).await?;
+        by_sound(pool, source, acoustid, &files, &mut proposals, prefer).await?;
     }
 
     // An untagged folder found song by song: one release for all of it.
     // Only a folder nothing names an album for: a tagged album the lookup above
     // did not settle (a compilation, a classical box) keeps its own proposals.
     if group.kind == "album" && chosen.is_none() && files.iter().all(|f| f.album.is_none()) {
-        if let Some((c, props)) = one_release(source, &files, &proposals).await? {
+        if let Some((c, props)) = one_release(source, &files, &proposals, prefer).await? {
             candidates = c.0;
             chosen = Some(c.1 as i16);
             for p in props {
@@ -412,6 +423,7 @@ async fn one_release(
     source: &Identify<'_>,
     files: &[FileTrack],
     proposals: &[Proposal],
+    prefer: &Prefer,
 ) -> anyhow::Result<Option<((Vec<crate::metadata::AlbumCandidate>, usize), Vec<Proposal>)>> {
     let found: Vec<(&FileTrack, &Proposal, &matching::ProposedTrack)> = files
         .iter()
@@ -433,7 +445,8 @@ async fn one_release(
         .map(|(f, _, x)| FileTrack { title: x.title.clone(), artist: x.artist.clone(), album: None, ..(*f).clone() })
         .collect();
     let queries: Vec<AlbumTrackQuery> = known.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms }).collect();
-    let candidates = source.identify_album(&artist, album.as_deref(), queries).await?;
+    let barcode = most_common(files.iter().map(|f| f.barcode.as_deref()));
+    let candidates = source.identify_album_hinted(&artist, album.as_deref(), queries, barcode.as_deref(), prefer).await?;
     let Some(best) = matching::choose(&known, &candidates).filter(|c| candidates[*c].matched as usize * 2 >= files.len()) else {
         return Ok(None);
     };
@@ -465,6 +478,7 @@ async fn by_sound(
     acoustid: &crate::metadata::acoustid::AcoustId,
     files: &[FileTrack],
     proposals: &mut [Proposal],
+    prefer: &Prefer,
 ) -> anyhow::Result<()> {
     // Only songs nothing else says anything about: a generic title ("Track 01"),
     // a title from the file's name, or no artist. A tagged song the text search
@@ -501,7 +515,7 @@ async fn by_sound(
         let Some(recording_id) = matching::pick_recording(file, &best.recordings).map(|r| r.id.as_str()) else { continue };
         // Like AcoustID itself, what follows is a second chance: a source too slow
         // for it leaves the song unfound, and the run goes on.
-        let recording = match source.recording(recording_id, None).await {
+        let recording = match source.recording_preferring(recording_id, None, prefer).await {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(%track_id, "recording AcoustID named could not be read: {e:#}");
@@ -515,7 +529,7 @@ async fn by_sound(
             None
         } else {
             match source
-                .identify(Some(&recording.title), recording.artist.as_deref(), None, file.duration_ms, TRACK_CANDIDATES)
+                .identify_hinted(Some(&recording.title), recording.artist.as_deref(), None, file.duration_ms, TRACK_CANDIDATES, None, prefer)
                 .await
             {
                 Ok(found) => found.into_iter().find(|c| c.mb_recording_id == recording.mb_recording_id),
@@ -601,6 +615,7 @@ pub async fn search_group(
     group_id: Uuid,
     artist: Option<&str>,
     album: Option<&str>,
+    prefer: &Prefer,
 ) -> anyhow::Result<Option<usize>> {
     let Some(group) = db::identify::find_group(pool, group_id).await? else { return Ok(None) };
     if group.run_id != run.id || group.kind != "album" {
@@ -613,7 +628,8 @@ pub async fn search_group(
     let album = album.map(str::to_string).or_else(|| files.first().and_then(|f| f.album.clone()));
     let queries: Vec<AlbumTrackQuery> =
         files.iter().map(|f| AlbumTrackQuery { title: &f.title, duration_ms: f.duration_ms }).collect();
-    let candidates = source.identify_album(&artist, album.as_deref(), queries).await?;
+    let barcode = most_common(files.iter().map(|f| f.barcode.as_deref()));
+    let candidates = source.identify_album_hinted(&artist, album.as_deref(), queries, barcode.as_deref(), prefer).await?;
     let Some(best) = matching::choose(&files, &candidates) else { return Ok(Some(0)) };
     let mut group = group;
     group.candidates = serde_json::to_value(&candidates)?;
@@ -749,7 +765,8 @@ pub async fn accept(pool: &PgPool, user_id: Uuid, proposal_id: Uuid, mode: Write
     let set_dates = !keep && (proposed.release_date.is_some() || proposed.first_release_date.is_some());
     // The composer is the recording's, whatever album the song stays on.
     let composer = proposed.composer.as_deref().filter(|c| !c.trim().is_empty());
-    if set_disc || set_dates || composer.is_some() {
+    let work = proposed.work.as_deref().zip(proposed.mb_work_id.as_deref()).filter(|(t, id)| !t.trim().is_empty() && !id.trim().is_empty());
+    if set_disc || set_dates || composer.is_some() || work.is_some() {
         // In the run's batch, so the history has it and a revert's undo of it is no change.
         let mut tx = pool.begin().await?;
         db::edits::mark(&mut tx, &db::edits::Edit::in_batch(user_id, "run", p.run_id)).await?;
@@ -767,7 +784,12 @@ pub async fn accept(pool: &PgPool, user_id: Uuid, proposal_id: Uuid, mode: Write
             .await?;
         }
         if let Some(names) = composer {
-            db::identify::add_composers(&mut tx, user_id, track.id, names).await?;
+            db::identify::add_composers(&mut tx, user_id, track.id, names, proposed.mb_composer_id.as_deref(), p.run_id).await?;
+        }
+        // The recording's, whatever album the song stays on; MusicBrainz's fact,
+        // so a revert leaves it on the recording.
+        if let Some((title, id)) = work {
+            db::identify::set_work(&mut tx, user_id, track.id, title, id).await?;
         }
         tx.commit().await?;
     }
@@ -814,6 +836,8 @@ mod tests {
             folder: folder.map(Into::into),
             file_path: None,
             from_names: false,
+            isrc: None,
+            barcode: None,
         }
     }
 

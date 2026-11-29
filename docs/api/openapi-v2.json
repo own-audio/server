@@ -4821,7 +4821,18 @@
               "null"
             ]
           },
+          "isrc_match": {
+            "description": "MusicBrainz lists the file's ISRC for this recording (asked with\n[`Identify::identify_hinted`]); older services leave it out.",
+            "type": "boolean"
+          },
           "mb_artist_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mb_composer_id": {
+            "description": "The composers' MusicBrainz ids, \"; \"-separated in `composer`'s order.",
             "type": [
               "string",
               "null"
@@ -5394,6 +5405,17 @@
       },
       "NewRun": {
         "properties": {
+          "prefer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Prefer",
+                "description": "Which edition stands for a song or album when several fit equally\n(revision 22): countries as MusicBrainz codes them (`CZ`, `XE` Europe, `XW`\nworldwide) and format words (`cd`, `vinyl`, `digital`), first listed first.\nAbsent: the server's default (`IDENTIFY__PREFER_*`)."
+              }
+            ]
+          },
           "scope": {
             "$ref": "#/components/schemas/Scope"
           }
@@ -8506,6 +8528,10 @@
                   "format": "uuid",
                   "type": "string"
                 },
+                "prefer": {
+                  "$ref": "#/components/schemas/Prefer",
+                  "description": "The edition preferences it runs with: its own, else the server's (revision 22)."
+                },
                 "scope": {
                   "$ref": "#/components/schemas/RunScope"
                 },
@@ -8534,7 +8560,8 @@
                 "groups_total",
                 "groups_done",
                 "counts",
-                "created_at"
+                "created_at",
+                "prefer"
               ],
               "type": "object"
             },
@@ -9738,6 +9765,24 @@
         },
         "type": "object"
       },
+      "Prefer": {
+        "description": "Which edition stands for a recording or an album when several fit equally:\nthe first listed country (MusicBrainz's codes: ISO 3166-1, XE Europe, XW\nworldwide), then the first listed medium format (\"cd\", \"vinyl\", \"digital\").\nAfter official and studio album, before the earliest date.",
+        "properties": {
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "Preset": {
         "properties": {
           "name": {
@@ -10132,6 +10177,13 @@
             ]
           },
           "mb_artist_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mb_composer_id": {
+            "description": "The composers' MusicBrainz ids, \"; \"-separated in `composer`'s order.",
             "type": [
               "string",
               "null"
@@ -10589,6 +10641,17 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "work": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Work",
+                "description": "The composition it performs, when an identify found it (revision 22): the\nwhole work for a movement (\"Symphony no. 5 in C minor, op. 67\")."
+              }
+            ]
           }
         },
         "required": [
@@ -11143,6 +11206,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "prefer": {
+            "$ref": "#/components/schemas/Prefer",
+            "description": "The edition preferences it runs with: its own, else the server's (revision 22)."
+          },
           "scope": {
             "$ref": "#/components/schemas/RunScope"
           },
@@ -11171,7 +11238,8 @@
           "groups_total",
           "groups_done",
           "counts",
-          "created_at"
+          "created_at",
+          "prefer"
         ],
         "type": "object"
       },
@@ -12930,6 +12998,27 @@
           "d1",
           "d7",
           "d30"
+        ],
+        "type": "object"
+      },
+      "Work": {
+        "description": "A composition, as MusicBrainz names it.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "musicbrainz_work_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "musicbrainz_work_id"
         ],
         "type": "object"
       }

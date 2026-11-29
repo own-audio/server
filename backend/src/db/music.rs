@@ -547,6 +547,20 @@ pub async fn revert_identity(pool: &PgPool, id: Uuid, user_id: Uuid, edit: &crat
     if let Some(mbid) = identified_artist.as_deref().filter(|m| restored_artist != Some(*m)) {
         crate::db::edits::release_track_artist(&mut tx, id, mbid).await?;
     }
+    // Composers an identify run credited go with it.
+    let dropped = sqlx::query("DELETE FROM credits WHERE item_kind = 'track' AND item_id = $1 AND identify_run_id IS NOT NULL")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .context("db: identify's credits undone")?
+        .rows_affected();
+    if dropped > 0 {
+        sqlx::query("SELECT music_credit_joins('track', $1)")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .context("db: credit join phrases")?;
+    }
     sqlx::query("DELETE FROM music_track_identity WHERE track_id = $1")
         .bind(id)
         .execute(&mut *tx)
@@ -576,6 +590,28 @@ pub struct TagMbids {
 /// them, take them away again when a file that had them no longer does. No network
 /// call — the file's tags already hold what a lookup would have returned. Callers
 /// must not use this on a track this server identified (`file_tags_may_overwrite`).
+/// The ISRC and barcode the file carries, as read with its tags; neither clears them.
+pub async fn set_tag_codes<'e, E: sqlx::PgExecutor<'e>>(
+    executor: E,
+    track_id: Uuid,
+    isrc: Option<&str>,
+    barcode: Option<&str>,
+) -> anyhow::Result<()> {
+    sqlx::query(
+        "WITH gone AS (DELETE FROM music_track_codes WHERE track_id = $1 AND $2::text IS NULL AND $3::text IS NULL)
+         INSERT INTO music_track_codes (track_id, isrc, barcode)
+         SELECT $1, $2, $3 WHERE $2::text IS NOT NULL OR $3::text IS NOT NULL
+         ON CONFLICT (track_id) DO UPDATE SET isrc = EXCLUDED.isrc, barcode = EXCLUDED.barcode",
+    )
+    .bind(track_id)
+    .bind(isrc)
+    .bind(barcode)
+    .execute(executor)
+    .await
+    .context("db: track codes")?;
+    Ok(())
+}
+
 pub async fn sync_tag_mbids(
     conn: &mut sqlx::PgConnection,
     id: Uuid,

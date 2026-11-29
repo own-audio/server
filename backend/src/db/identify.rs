@@ -24,10 +24,12 @@ pub struct Run {
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub started_at: Option<chrono::DateTime<chrono::Utc>>,
     pub finished_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// The edition preferences the run was started with; `None`: the server's.
+    pub prefer: Option<Value>,
 }
 
 const RUN_COLS: &str = "id, user_id, family_id, scope_kind, scope_id, scope_track_ids, scope_label, status,
-    error, tracks, groups_total, groups_done, backoff_level, created_at, started_at, finished_at";
+    error, tracks, groups_total, groups_done, backoff_level, created_at, started_at, finished_at, prefer";
 
 #[allow(clippy::too_many_arguments)]
 pub async fn create_run(
@@ -38,10 +40,11 @@ pub async fn create_run(
     scope_id: Option<Uuid>,
     scope_track_ids: Option<&[Uuid]>,
     scope_label: Option<&str>,
+    prefer: Option<&Value>,
 ) -> anyhow::Result<Run> {
     sqlx::query_as::<_, Run>(&format!(
-        "INSERT INTO identify_runs (user_id, family_id, scope_kind, scope_id, scope_track_ids, scope_label)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING {RUN_COLS}"
+        "INSERT INTO identify_runs (user_id, family_id, scope_kind, scope_id, scope_track_ids, scope_label, prefer)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {RUN_COLS}"
     ))
     .bind(user_id)
     .bind(family_id)
@@ -49,6 +52,7 @@ pub async fn create_run(
     .bind(scope_id)
     .bind(scope_track_ids)
     .bind(scope_label)
+    .bind(prefer)
     .fetch_one(pool)
     .await
     .context("db: create identify run")
@@ -121,6 +125,9 @@ pub struct ScopeTrack {
     /// Title, artist or album were read from the file's or folder's name.
     #[sqlx(skip)]
     pub from_names: bool,
+    /// The ISRC and barcode in the file's tags.
+    pub isrc: Option<String>,
+    pub barcode: Option<String>,
 }
 
 const SCOPE_COLS: &str = "t.id, t.title, t.artist, t.album, t.album_artist, t.track_number, t.disc_number,
@@ -128,7 +135,9 @@ const SCOPE_COLS: &str = "t.id, t.title, t.artist, t.album, t.album_artist, t.tr
     (SELECT lf.folder_id::text || '/' || CASE WHEN position('/' in lf.rel_path) > 0
                                          THEN regexp_replace(lf.rel_path, '/[^/]*$', '') ELSE '' END
        FROM library_files lf WHERE lf.item_id = t.id AND lf.item_kind = 'track' LIMIT 1) AS folder,
-    (SELECT lf.rel_path FROM library_files lf WHERE lf.item_id = t.id AND lf.item_kind = 'track' LIMIT 1) AS file_path";
+    (SELECT lf.rel_path FROM library_files lf WHERE lf.item_id = t.id AND lf.item_kind = 'track' LIMIT 1) AS file_path,
+    (SELECT c.isrc FROM music_track_codes c WHERE c.track_id = t.id) AS isrc,
+    (SELECT c.barcode FROM music_track_codes c WHERE c.track_id = t.id) AS barcode";
 
 /// A song's path in its library folder; `None` for an upload.
 pub async fn track_file_path(pool: &PgPool, track_id: Uuid) -> anyhow::Result<Option<String>> {
@@ -626,11 +635,42 @@ pub async fn fingerprints(pool: &PgPool, track_ids: &[Uuid]) -> anyhow::Result<V
 /// Composers an identify found, credited where the song has no composer. Tags
 /// never write one, so any composer credit there is someone's choice and stays.
 /// `names` is "; "-separated, as the source gives it.
+/// The work the track's recording performs, where the recording has none yet. The
+/// track must already carry the recording's MusicBrainz id (set by the accept).
+pub async fn set_work(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: Uuid,
+    track_id: Uuid,
+    title: &str,
+    mb_work_id: &str,
+) -> anyhow::Result<()> {
+    sqlx::query(
+        "WITH w AS (
+            INSERT INTO works (family_id, title, musicbrainz_work_id)
+            SELECT music_owner_family($1), $2, $3 WHERE music_owner_family($1) IS NOT NULL
+            ON CONFLICT (family_id, musicbrainz_work_id) DO UPDATE SET musicbrainz_work_id = EXCLUDED.musicbrainz_work_id
+            RETURNING id
+         )
+         UPDATE recordings SET work_id = (SELECT id FROM w)
+          WHERE id = (SELECT recording_id FROM music_tracks_all WHERE id = $4) AND work_id IS NULL",
+    )
+    .bind(user_id)
+    .bind(title)
+    .bind(mb_work_id)
+    .bind(track_id)
+    .execute(&mut **tx)
+    .await
+    .context("db: set the recording's work")?;
+    Ok(())
+}
+
 pub async fn add_composers(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     user_id: Uuid,
     track_id: Uuid,
     names: &str,
+    ids: Option<&str>,
+    run_id: Uuid,
 ) -> anyhow::Result<()> {
     let has: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM credits WHERE item_kind = 'track' AND item_id = $1 AND role = 'composer')",
@@ -643,10 +683,13 @@ pub async fn add_composers(
         return Ok(());
     }
     let names: Vec<&str> = names.split(';').map(str::trim).filter(|n| !n.is_empty()).collect();
+    // An id per name, or none at all when they do not pair up.
+    let ids: Vec<&str> = ids.map(|i| i.split(';').map(str::trim).collect()).unwrap_or_default();
+    let ids = if ids.len() == names.len() { ids } else { Vec::new() };
     for (position, name) in names.iter().enumerate() {
         sqlx::query(
-            "INSERT INTO credits (contributor_id, item_kind, item_id, role, position, source)
-             SELECT music_contributor(music_owner_family($1), $2, NULL), 'track', $3, 'composer', $4, 'user'
+            "INSERT INTO credits (contributor_id, item_kind, item_id, role, position, source, identify_run_id)
+             SELECT music_contributor(music_owner_family($1), $2, $5), 'track', $3, 'composer', $4, 'user', $6
               WHERE music_owner_family($1) IS NOT NULL
              ON CONFLICT DO NOTHING",
         )
@@ -654,6 +697,8 @@ pub async fn add_composers(
         .bind(*name)
         .bind(track_id)
         .bind(position as i16)
+        .bind(ids.get(position).copied().filter(|i| !i.is_empty()))
+        .bind(run_id)
         .execute(&mut **tx)
         .await
         .context("db: credit a composer")?;

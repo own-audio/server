@@ -76,6 +76,20 @@ semver. Each release states the **API contract revision** it serves
   looked up, `evidence`: `tags`, `name` (only its file and folder names) or `sound` (a title
   like "Track 01"; only its fingerprint can tell). Migration 0138; the console shows it next
   to the reasons.
+- Identify reads the ISRC and barcode (UPC/EAN) in a song's tags, kept only when shaped like
+  one (8 of the test sample's 9 "ISRCs" were the text "PMEDIA"; migration 0140). A run asks
+  the metadata service for the recording the ISRC names before any likeness and for the release
+  the album's barcode names, which then has no rival. Songs added before read them on a rescan
+  (`POST /tracks/{id}/rescan`).
+- Edition preferences for identify: `IDENTIFY__PREFER_COUNTRIES` and `IDENTIFY__PREFER_FORMATS`
+  on the server, `prefer` on `POST /identify/runs` (v2 revision 22, shown on the run), and two
+  fields in the console that each browser remembers. They choose between editions that fit
+  equally, after official and studio album and before the earliest date. Needs a metadata
+  service from 2026-11-29; the public MusicBrainz API ignores them.
+- Classical music: a song's work is stored on its recording (`works`, migration 0139) and
+  shown on `GET /recordings/{id}` as `work` (v2 revision 22): the whole work for a movement.
+  Composers are credited as MusicBrainz artists, with their ids, and reverting the run that
+  credited them takes them back.
 
 ### Fixed
 

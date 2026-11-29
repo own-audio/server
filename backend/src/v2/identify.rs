@@ -42,6 +42,12 @@ pub struct Scope {
 #[derive(Deserialize, ToSchema)]
 pub struct NewRun {
     pub scope: Scope,
+    /// Which edition stands for a song or album when several fit equally
+    /// (revision 22): countries as MusicBrainz codes them (`CZ`, `XE` Europe, `XW`
+    /// worldwide) and format words (`cd`, `vinyl`, `digital`), first listed first.
+    /// Absent: the server's default (`IDENTIFY__PREFER_*`).
+    #[serde(default)]
+    pub prefer: Option<crate::metadata::Prefer>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -77,9 +83,12 @@ pub struct Run {
     pub created_at: DateTime<Utc>,
     pub started_at: Option<DateTime<Utc>>,
     pub finished_at: Option<DateTime<Utc>>,
+    /// The edition preferences it runs with: its own, else the server's (revision 22).
+    pub prefer: crate::metadata::Prefer,
 }
 
 async fn run_out(state: &AppState, r: db::identify::Run) -> Result<Run, Problem> {
+    let prefer = identify_runs::run_prefer(&r, state.config());
     let mut counts = RunCounts::default();
     for (class, decision, n) in db::identify::counts(state.db(), r.id).await? {
         match class.as_str() {
@@ -105,6 +114,7 @@ async fn run_out(state: &AppState, r: db::identify::Run) -> Result<Run, Problem>
         created_at: r.created_at,
         started_at: r.started_at,
         finished_at: r.finished_at,
+        prefer,
     })
 }
 
@@ -143,6 +153,7 @@ pub async fn create_run(family: FamilyContext, State(state): State<AppState>, Js
         s.id.filter(|_| needs_id),
         s.track_ids.as_deref(),
         s.label.as_deref().map(str::trim).filter(|l| !l.is_empty()),
+        body.prefer.filter(|p| !p.is_empty()).map(|p| serde_json::to_value(p).unwrap_or_default()).as_ref(),
     )
     .await?;
     let tracks: Vec<Uuid> = db::identify::scope_tracks(state.db(), &run).await?.into_iter().map(|t| t.id).collect();
@@ -637,7 +648,8 @@ pub async fn search_group(family: FamilyContext, State(state): State<AppState>, 
         return Err(Problem::bad_request("empty_search", "give an album or an artist").field("/album", "required", "an album or an artist"));
     }
     let source = source(&state)?;
-    if identify_runs::search_group(state.db(), &source, &run, id, artist.as_deref(), album.as_deref()).await?.is_none() {
+    let prefer = identify_runs::run_prefer(&run, state.config());
+    if identify_runs::search_group(state.db(), &source, &run, id, artist.as_deref(), album.as_deref(), &prefer).await?.is_none() {
         return Err(Problem::not_found());
     }
     Ok(Json(group_out(&state, &family, id).await?))

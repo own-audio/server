@@ -117,6 +117,23 @@ pub struct Recording {
     pub musicbrainz_recording_id: String,
     pub isrc: Option<String>,
     pub track_ids: Vec<Uuid>,
+    /// The composition it performs, when an identify found it (revision 22): the
+    /// whole work for a movement ("Symphony no. 5 in C minor, op. 67").
+    pub work: Option<Work>,
+}
+
+/// A composition, as MusicBrainz names it.
+#[derive(Serialize, ToSchema)]
+pub struct Work {
+    pub id: Uuid,
+    pub title: String,
+    pub musicbrainz_work_id: String,
+}
+
+impl Work {
+    pub fn of(row: &catalog::RecordingRow) -> Option<Work> {
+        Some(Work { id: row.work_id?, title: row.work_title.clone()?, musicbrainz_work_id: row.musicbrainz_work_id.clone()? })
+    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -592,7 +609,8 @@ pub async fn get_release_group(family: FamilyContext, State(state): State<AppSta
     responses((status = 200, body = Recording), (status = 404, description = "Unknown, or no track of it is visible", body = crate::v2::problem::ProblemBody)))]
 pub async fn get_recording(family: FamilyContext, State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Json<Recording>, Problem> {
     let (row, track_ids) = catalog::find_recording(state.db(), family.viewer(), id).await?.ok_or_else(Problem::not_found)?;
-    Ok(Json(Recording { id: row.id, title: row.title, musicbrainz_recording_id: row.musicbrainz_recording_id, isrc: row.isrc, track_ids }))
+    let work = Work::of(&row);
+    Ok(Json(Recording { id: row.id, title: row.title, musicbrainz_recording_id: row.musicbrainz_recording_id, isrc: row.isrc, track_ids, work }))
 }
 
 /// Genres of tracks the caller can see, by name.

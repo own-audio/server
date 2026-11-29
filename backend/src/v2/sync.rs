@@ -151,7 +151,7 @@ async fn records(state: &AppState, family: &FamilyContext, auth: &AuthUser, kind
         "recording" => {
             for id in ids {
                 if let Some((r, track_ids)) = catalog::find_recording(pool, viewer, *id).await? {
-                    out.push((r.id, json!({ "id": r.id, "title": r.title, "musicbrainz_recording_id": r.musicbrainz_recording_id, "isrc": r.isrc, "track_ids": track_ids })));
+                    out.push((r.id, json!({ "id": r.id, "title": r.title, "musicbrainz_recording_id": r.musicbrainz_recording_id, "isrc": r.isrc, "track_ids": track_ids, "work": crate::v2::music::Work::of(&r) })));
                 }
             }
         }

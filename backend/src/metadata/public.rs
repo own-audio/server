@@ -435,6 +435,7 @@ impl Recording {
             year: release.and_then(|r| year(r.date.as_deref())),
             cover_art_url: release.map(|r| front_cover_url(&r.id)),
             score,
+            isrc_match: false,
             album_artist: release.and_then(|r| credit_name(&r.artist_credit)),
             mb_release_group_id: release.and_then(|r| r.release_group.as_ref()).map(|g| g.id.clone()),
             release_date: release.and_then(|r| r.date.clone()).filter(|d| !d.is_empty()),
@@ -444,6 +445,7 @@ impl Recording {
             work: None,
             mb_work_id: None,
             composer: None,
+            mb_composer_id: None,
         }
     }
 }
@@ -713,6 +715,10 @@ fn rank_albums(mut scored: Vec<(ReleaseDetail, Vec<AlbumTrackMatch>)>, n: i32) -
             track_count: d.track_count,
             matched: matches.len() as u32,
             editions,
+            country: None,
+            formats: Vec::new(),
+            barcode: None,
+            barcode_match: false,
             tracks: matches,
         })
         .collect()
@@ -807,6 +813,7 @@ fn match_tracks(requested: &[AlbumTrackQuery], listed: &[ListedTrack]) -> Vec<Al
                 work: None,
                 mb_work_id: None,
                 composer: None,
+                mb_composer_id: None,
             },
         );
     }

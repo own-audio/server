@@ -3857,6 +3857,39 @@
     "it": "Solo il suono",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.identifyRuns.prefer.countries": {
+    "en": "Preferred countries",
+    "cs": "Preferované země",
+    "sk": "Preferované krajiny",
+    "hu": "Előnyben részesített országok",
+    "de": "Bevorzugte Länder",
+    "fr": "Pays préférés",
+    "es": "Países preferidos",
+    "it": "Paesi preferiti",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.identifyRuns.prefer.formats": {
+    "en": "Preferred formats",
+    "cs": "Preferované formáty",
+    "sk": "Preferované formáty",
+    "hu": "Előnyben részesített formátumok",
+    "de": "Bevorzugte Formate",
+    "fr": "Formats préférés",
+    "es": "Formatos preferidos",
+    "it": "Formati preferiti",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.identifyRuns.prefer.hint": {
+    "en": "When several editions of an album fit equally: the first country listed wins, then the first format. Countries as MusicBrainz writes them (CZ, GB, XE for Europe, XW worldwide). Empty: the server's default.",
+    "cs": "Když se hodí víc vydání alba stejně: vyhraje první uvedená země, pak první formát. Země tak, jak je píše MusicBrainz (CZ, GB, XE pro Evropu, XW celosvětově). Prázdné: výchozí nastavení serveru.",
+    "sk": "Keď sa hodí viac vydaní albumu rovnako: vyhrá prvá uvedená krajina, potom prvý formát. Krajiny tak, ako ich píše MusicBrainz (CZ, GB, XE pre Európu, XW celosvetovo). Prázdne: predvolené nastavenie servera.",
+    "hu": "Ha egy album több kiadása egyformán illik: az első megadott ország nyer, aztán az első formátum. Az országok úgy, ahogy a MusicBrainz írja (CZ, GB, XE Európa, XW világszerte). Üresen: a szerver alapértelmezése.",
+    "de": "Wenn mehrere Ausgaben eines Albums gleich gut passen: Das erste genannte Land gewinnt, dann das erste Format. Länder so, wie MusicBrainz sie schreibt (CZ, GB, XE für Europa, XW weltweit). Leer: die Vorgabe des Servers.",
+    "fr": "Quand plusieurs éditions d'un album conviennent autant : le premier pays indiqué l'emporte, puis le premier format. Pays comme les écrit MusicBrainz (CZ, GB, XE pour l'Europe, XW monde). Vide : le réglage par défaut du serveur.",
+    "es": "Cuando varias ediciones de un álbum encajan igual: gana el primer país indicado y después el primer formato. Países como los escribe MusicBrainz (CZ, GB, XE para Europa, XW mundial). Vacío: lo predeterminado del servidor.",
+    "it": "Quando più edizioni di un album vanno bene allo stesso modo: vince il primo paese indicato, poi il primo formato. Paesi come li scrive MusicBrainz (CZ, GB, XE per l'Europa, XW mondiale). Vuoto: l'impostazione predefinita del server.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.identifyRuns.reason.incomplete": {
     "en": "Part of the album",
     "cs": "Část alba",

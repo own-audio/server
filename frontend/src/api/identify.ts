@@ -22,7 +22,33 @@ export interface IdentifyRun {
   created_at: string;
   started_at?: string | null;
   finished_at?: string | null;
+  /** The edition preferences it runs with (revision 22). */
+  prefer?: Prefer;
 }
+
+/** Which edition stands for a song when several fit: country codes (CZ, XE, XW), format words. */
+export interface Prefer {
+  countries?: string[];
+  formats?: string[];
+}
+
+const PREFER_KEY = "identify.prefer";
+
+/** The preferences this browser starts runs with; empty: the server's default. */
+export function getPrefer(): { countries: string; formats: string } {
+  try {
+    const v = JSON.parse(localStorage.getItem(PREFER_KEY) ?? "{}");
+    return { countries: typeof v.countries === "string" ? v.countries : "", formats: typeof v.formats === "string" ? v.formats : "" };
+  } catch {
+    return { countries: "", formats: "" };
+  }
+}
+
+export function setPrefer(v: { countries: string; formats: string }): void {
+  localStorage.setItem(PREFER_KEY, JSON.stringify(v));
+}
+
+const words = (s: string) => s.split(/[,\s]+/).map((w) => w.trim()).filter(Boolean);
 
 export interface ProposedTrack {
   mb_recording_id: string;
@@ -116,7 +142,10 @@ export async function listRuns(): Promise<IdentifyRun[]> {
 }
 
 export async function createRun(scope: RunScope): Promise<IdentifyRun> {
-  const { data } = await api.post<IdentifyRun>("/identify/runs", { scope }, v2);
+  const p = getPrefer();
+  const prefer: Prefer = { countries: words(p.countries).map((c) => c.toUpperCase()), formats: words(p.formats).map((f) => f.toLowerCase()) };
+  const body = prefer.countries?.length || prefer.formats?.length ? { scope, prefer } : { scope };
+  const { data } = await api.post<IdentifyRun>("/identify/runs", body, v2);
   return data;
 }
 

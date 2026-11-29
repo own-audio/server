@@ -1252,6 +1252,9 @@ async fn create_track(
     db::music::replace_track_chapters(&mut tx, track.id, &chapters)
         .await
         .map_err(AuthError::Internal)?;
+    db::music::set_tag_codes(&mut *tx, track.id, embedded.isrc.as_deref(), embedded.barcode.as_deref())
+        .await
+        .map_err(AuthError::Internal)?;
     let mut track = track;
     track.disc_number = embedded.disc_number.filter(|n| *n > 0);
     track.disc_total = embedded.disc_total.filter(|n| *n > 0);
@@ -1433,6 +1436,7 @@ pub(crate) async fn refresh_folder_track(
     db::music::set_disc(state.db(), track_id, tags.disc_number, tags.disc_total).await?;
     let mut conn = state.db().acquire().await?;
     db::music::sync_tag_mbids(&mut conn, track_id, tags.mbids.as_ref()).await?;
+    db::music::set_tag_codes(&mut *conn, track_id, tags.isrc.as_deref(), tags.barcode.as_deref()).await?;
     Ok(())
 }
 
@@ -1588,6 +1592,7 @@ pub(crate) async fn rescan_track(state: &AppState, family: &FamilyContext, track
     db::music::set_disc(state.db(), id, tags.disc_number, tags.disc_total).await?;
     let mut conn = state.db().acquire().await?;
     db::music::sync_tag_mbids(&mut conn, id, tags.mbids.as_ref()).await?;
+    db::music::set_tag_codes(&mut *conn, id, tags.isrc.as_deref(), tags.barcode.as_deref()).await?;
     drop(conn);
 
     if let Some((cover_bytes, ext, content_type)) = tags.cover {
@@ -2374,6 +2379,10 @@ pub(crate) struct EmbeddedTags {
     /// `MUSICBRAINZ_TRACKID` is the *recording* id there, ID3 `UFID`, MP4
     /// `----:com.apple.iTunes:MusicBrainz Track Id`; `lofty` maps all of them).
     mbids: Option<db::music::TagMbids>,
+    /// The ISRC and the barcode (UPC/EAN), only when shaped like one: taggers
+    /// put a release group's name ("PMEDIA") in the ISRC field.
+    pub(crate) isrc: Option<String>,
+    pub(crate) barcode: Option<String>,
     /// (raw bytes, file extension, content type) — extension and content type both come from
     /// the picture's own declared MIME type, not guessed from bytes.
     pub(crate) cover: Option<(Vec<u8>, &'static str, &'static str)>,
@@ -2444,8 +2453,33 @@ fn read_embedded_tags(path: &std::path::Path) -> EmbeddedTags {
         disc_number: tag.disk().map(|n| n as i32),
         disc_total: tag.disk_total().map(|n| n as i32),
         mbids: tag_mbids(|key| tag.get_string(key)),
+        isrc: tag.get_string(lofty::tag::ItemKey::Isrc).and_then(clean_isrc),
+        barcode: tag.get_string(lofty::tag::ItemKey::Barcode).and_then(clean_barcode),
         cover,
     }
+}
+
+/// An ISRC as MusicBrainz stores it: twelve characters, two letters, three
+/// letters or digits, seven digits; hyphens and spaces dropped. The first of
+/// several ("a; b").
+pub(crate) fn clean_isrc(s: &str) -> Option<String> {
+    s.split([';', '/', ',']).find_map(|v| {
+        let v: String = v.chars().filter(|c| !matches!(c, '-' | ' ')).collect::<String>().to_ascii_uppercase();
+        let b = v.as_bytes();
+        (b.len() == 12
+            && b[..2].iter().all(u8::is_ascii_uppercase)
+            && b[2..5].iter().all(u8::is_ascii_alphanumeric)
+            && b[5..].iter().all(u8::is_ascii_digit))
+        .then_some(v)
+    })
+}
+
+/// A barcode as MusicBrainz stores it: EAN-8, UPC-A, EAN-13 or GTIN-14 digits.
+pub(crate) fn clean_barcode(s: &str) -> Option<String> {
+    s.split([';', '/', ',']).find_map(|v| {
+        let d: String = v.chars().filter(|c| !matches!(c, '-' | ' ')).collect();
+        (matches!(d.len(), 8 | 12 | 13 | 14) && d.bytes().all(|b| b.is_ascii_digit())).then_some(d)
+    })
 }
 
 /// What `ffprobe` reports about a file's container: `format.duration` and
@@ -2490,6 +2524,8 @@ fn ffprobe_tags(path: &std::path::Path) -> EmbeddedTags {
         genre: get(&["genre"]),
         track_number: number(&["track", "wm/tracknumber"]),
         disc_number: number(&["disc", "wm/partofset"]),
+        isrc: get(&["isrc", "tsrc", "wm/isrc"]).as_deref().and_then(clean_isrc),
+        barcode: get(&["barcode", "upc", "wm/barcode"]).as_deref().and_then(clean_barcode),
         ..EmbeddedTags::default()
     }
 }
@@ -4191,6 +4227,17 @@ async fn store_temp_upload(
 
 #[cfg(test)]
 mod tag_mbid_tests {
+
+    #[test]
+    fn only_codes_shaped_like_an_isrc_or_a_barcode_are_kept() {
+        assert_eq!(super::clean_isrc("GBUM72006749").as_deref(), Some("GBUM72006749"));
+        assert_eq!(super::clean_isrc("us-rc1-76-07839; GBUM72006749").as_deref(), Some("USRC17607839"));
+        assert_eq!(super::clean_isrc("PMEDIA"), None);
+        assert_eq!(super::clean_barcode("602435415840").as_deref(), Some("602435415840"));
+        assert_eq!(super::clean_barcode("0 602435 415840").as_deref(), Some("0602435415840"));
+        assert_eq!(super::clean_barcode("PMEDIA"), None);
+    }
+
     use super::tag_mbids;
     use lofty::tag::ItemKey;
 

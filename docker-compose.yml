@@ -158,6 +158,9 @@ services:
       FINGERPRINT__MODE: ${FINGERPRINT_MODE:-import}
       # AcoustID by fingerprint for songs nothing else identifies; off without a key.
       ACOUSTID__API_KEY: ${ACOUSTID_API_KEY:-}
+      # Which edition identify prefers when several fit: CZ,XE and cd,digital.
+      IDENTIFY__PREFER_COUNTRIES: ${IDENTIFY_PREFER_COUNTRIES:-}
+      IDENTIFY__PREFER_FORMATS: ${IDENTIFY_PREFER_FORMATS:-}
       MAIL__SMTP_HOST: ${SMTP_HOST:-}
       MAIL__SMTP_PORT: ${SMTP_PORT:-}
       MAIL__SMTP_SECURITY: ${SMTP_SECURITY:-}

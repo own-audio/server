@@ -1070,6 +1070,9 @@ export interface MessageParams {
   "music.identifyRuns.otherEdition": undefined;
   "music.identifyRuns.otherRecording": undefined;
   "music.identifyRuns.pasteLink": undefined;
+  "music.identifyRuns.prefer.countries": undefined;
+  "music.identifyRuns.prefer.formats": undefined;
+  "music.identifyRuns.prefer.hint": undefined;
   "music.identifyRuns.progress": { "done": number; "total": number; "tracks": number };
   "music.identifyRuns.reason.acoustid": undefined;
   "music.identifyRuns.reason.albumDiffers": undefined;

@@ -443,12 +443,18 @@ pub struct RecordingRow {
     pub title: String,
     pub musicbrainz_recording_id: String,
     pub isrc: Option<String>,
+    pub work_id: Option<Uuid>,
+    pub work_title: Option<String>,
+    pub musicbrainz_work_id: Option<String>,
 }
 
 /// A recording with a track the viewer can see, and those tracks' ids.
 pub async fn find_recording(pool: &PgPool, viewer: Viewer, id: Uuid) -> anyhow::Result<Option<(RecordingRow, Vec<Uuid>)>> {
     let Some(recording) = sqlx::query_as::<_, RecordingRow>(
-        "SELECT id, title, musicbrainz_recording_id, isrc FROM recordings WHERE id = $1 AND family_id = $2",
+        "SELECT r.id, r.title, r.musicbrainz_recording_id, r.isrc,
+                w.id AS work_id, w.title AS work_title, w.musicbrainz_work_id
+           FROM recordings r LEFT JOIN works w ON w.id = r.work_id
+          WHERE r.id = $1 AND r.family_id = $2",
     )
     .bind(id)
     .bind(viewer.family_id)

@@ -21,7 +21,7 @@
 use anyhow::{Context, bail};
 use serde::Serialize;
 
-use super::{AlbumCandidate, MetadataCandidate, PodcastCatalogEntry, PodcastCategoryCount, RecordingDetail};
+use super::{AlbumCandidate, MetadataCandidate, PodcastCatalogEntry, PodcastCategoryCount, Prefer, RecordingDetail};
 use crate::app::config::MetadataConfig;
 
 /// Local calls are single-digit milliseconds; this only exists so a hung
@@ -37,6 +37,10 @@ struct AlbumIdentifyRequest<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     album: Option<&'a str>,
     tracks: Vec<AlbumTrackQuery<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    barcode: Option<&'a str>,
+    #[serde(skip_serializing_if = "Prefer::is_empty")]
+    prefer: &'a Prefer,
 }
 
 #[derive(Serialize)]
@@ -66,6 +70,10 @@ struct IdentifyRequest<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     duration_ms: Option<u64>,
     limit: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    isrc: Option<&'a str>,
+    #[serde(skip_serializing_if = "Prefer::is_empty")]
+    prefer: &'a Prefer,
 }
 
 impl<'a> MetadataMirror<'a> {
@@ -83,11 +91,28 @@ impl<'a> MetadataMirror<'a> {
         duration_ms: Option<u64>,
         limit: usize,
     ) -> anyhow::Result<Vec<MetadataCandidate>> {
+        self.identify_hinted(title, artist, album, duration_ms, limit, None, &Prefer::default()).await
+    }
+
+    /// [`Self::identify`] with the file's ISRC and edition preferences.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn identify_hinted(
+        &self,
+        title: Option<&str>,
+        artist: Option<&str>,
+        album: Option<&str>,
+        duration_ms: Option<u64>,
+        limit: usize,
+        isrc: Option<&str>,
+        prefer: &Prefer,
+    ) -> anyhow::Result<Vec<MetadataCandidate>> {
         let body = IdentifyRequest {
             title,
             artist,
             album,
             duration_ms,
+            isrc,
+            prefer,
             // The service clamps this itself; clamping here too keeps the
             // request honest rather than relying on the far side to fix it.
             limit: limit.clamp(1, 25) as u8,
@@ -120,12 +145,24 @@ impl<'a> MetadataMirror<'a> {
         album: Option<&str>,
         tracks: Vec<AlbumTrackQuery<'_>>,
     ) -> anyhow::Result<Vec<AlbumCandidate>> {
+        self.identify_album_hinted(artist, album, tracks, None, &Prefer::default()).await
+    }
+
+    /// [`Self::identify_album`] with the files' barcode and edition preferences.
+    pub async fn identify_album_hinted(
+        &self,
+        artist: &str,
+        album: Option<&str>,
+        tracks: Vec<AlbumTrackQuery<'_>>,
+        barcode: Option<&str>,
+        prefer: &Prefer,
+    ) -> anyhow::Result<Vec<AlbumCandidate>> {
         let response = self
             .client()?
             .post(self.url("v1/albums/identify"))
             .timeout(ALBUM_REQUEST_TIMEOUT)
             .bearer_auth(&self.config.api_key)
-            .json(&AlbumIdentifyRequest { artist, album, tracks })
+            .json(&AlbumIdentifyRequest { artist, album, tracks, barcode, prefer })
             .send()
             .await
             .context("could not reach the music metadata service")?;
@@ -151,12 +188,28 @@ impl<'a> MetadataMirror<'a> {
         mb_recording_id: &str,
         mb_release_id: Option<&str>,
     ) -> anyhow::Result<RecordingDetail> {
+        self.recording_preferring(mb_recording_id, mb_release_id, &Prefer::default()).await
+    }
+
+    /// [`Self::recording`], its release chosen with the edition preferences.
+    pub async fn recording_preferring(
+        &self,
+        mb_recording_id: &str,
+        mb_release_id: Option<&str>,
+        prefer: &Prefer,
+    ) -> anyhow::Result<RecordingDetail> {
         let mut request = self
             .client()?
             .get(self.url(&format!("v1/recordings/{mb_recording_id}")))
             .bearer_auth(&self.config.api_key);
         if let Some(release) = mb_release_id {
             request = request.query(&[("release", release)]);
+        }
+        if !prefer.countries.is_empty() {
+            request = request.query(&[("countries", prefer.countries.join(","))]);
+        }
+        if !prefer.formats.is_empty() {
+            request = request.query(&[("formats", prefer.formats.join(","))]);
         }
 
         let response = request

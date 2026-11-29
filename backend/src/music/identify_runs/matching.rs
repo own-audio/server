@@ -26,6 +26,9 @@ pub struct FileTrack {
     pub duration_ms: Option<u64>,
     /// Title, artist or album came from the file's or folder's name.
     pub from_names: bool,
+    /// The ISRC and barcode in its tags, when shaped like one.
+    pub isrc: Option<String>,
+    pub barcode: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,6 +96,9 @@ pub struct ProposedTrack {
     pub mb_work_id: Option<String>,
     #[serde(default)]
     pub composer: Option<String>,
+    /// The composers' MusicBrainz ids, "; "-separated in `composer`'s order.
+    #[serde(default)]
+    pub mb_composer_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -105,7 +111,8 @@ pub struct Proposal {
     pub keep_album: bool,
 }
 
-/// The candidate a group should start on: most tracks matched, then a release
+/// The candidate a group should start on: the release the files' barcode names
+/// when it holds at least half of them, then most tracks matched, then a release
 /// with exactly as many tracks as the group, then one whose discs and track
 /// numbers are the files' own, then the source's order.
 pub fn choose(files: &[FileTrack], candidates: &[AlbumCandidate]) -> Option<usize> {
@@ -114,6 +121,7 @@ pub fn choose(files: &[FileTrack], candidates: &[AlbumCandidate]) -> Option<usiz
         .enumerate()
         .max_by_key(|(i, c)| {
             (
+                c.barcode_match && c.matched as usize * 2 >= files.len(),
                 c.matched,
                 c.track_count as usize == files.len(),
                 layout_mismatches(files, c) == 0,
@@ -161,7 +169,8 @@ pub fn album_proposals(
     // vinyl box, a 163-track collection) are not, when the album has exactly as
     // many tracks as the files.
     let exact = |x: &AlbumCandidate| x.track_count as usize == n;
-    let rival = candidates.iter().enumerate().any(|(i, o)| {
+    // The files' barcode names this release: no other is a rival.
+    let rival = !c.barcode_match && candidates.iter().enumerate().any(|(i, o)| {
         i != chosen
             && o.mb_release_group_id != c.mb_release_group_id
             && o.matched >= c.matched
@@ -216,6 +225,7 @@ pub fn album_proposals(
                 work: m.work.clone(),
                 mb_work_id: m.mb_work_id.clone(),
                 composer: m.composer.clone(),
+                mb_composer_id: m.mb_composer_id.clone(),
             }),
             keep_album: album_differs,
         });
@@ -242,21 +252,22 @@ pub fn track_proposal(file: &FileTrack, found: &[MetadataCandidate]) -> Proposal
         .map(|c| (c, fit(file, c)))
         .collect();
     // The source ranks on title, artist and length alone; the file also has an
-    // album and a track number. Stable, so the source's order breaks ties.
-    found.sort_by(|a, b| b.1.total_cmp(&a.1));
+    // album and a track number. A recording its ISRC names comes first: an
+    // identifier, not a likeness. Stable, so the source's order breaks ties.
+    found.sort_by(|a, b| b.0.isrc_match.cmp(&a.0.isrc_match).then(b.1.total_cmp(&a.1)));
     let Some(&(top, top_fit)) = found.first() else { return none() };
     if top.score < 50 {
         return none();
     }
     let mut reasons: Vec<&'static str> = Vec::new();
-    if top.score < 90 {
+    if top.score < 90 && !top.isrc_match {
         reasons.push("weak");
     }
     let gap = match (file.duration_ms, top.duration_ms) {
         (Some(a), Some(b)) => Some(a.abs_diff(b)),
         _ => None,
     };
-    if gap.is_some_and(|g| g > 5_000) {
+    if gap.is_some_and(|g| g > 5_000) && !top.isrc_match {
         reasons.push("weak");
         reasons.dedup();
     }
@@ -285,7 +296,8 @@ pub fn track_proposal(file: &FileTrack, found: &[MetadataCandidate]) -> Proposal
     // A song is never sure from a search alone when a near-equal rival exists:
     // the same recording title by the same artist on another release.
     if found.get(1).is_some_and(|&(second, fit)| top_fit - fit < FIT_MARGIN
-        && second.mb_recording_id != top.mb_recording_id)
+        && second.mb_recording_id != top.mb_recording_id
+        && second.isrc_match == top.isrc_match)
     {
         reasons.push("ambiguous");
     }
@@ -312,6 +324,7 @@ pub fn track_proposal(file: &FileTrack, found: &[MetadataCandidate]) -> Proposal
             work: top.work.clone(),
             mb_work_id: top.mb_work_id.clone(),
             composer: top.composer.clone(),
+            mb_composer_id: top.mb_composer_id.clone(),
         }),
         keep_album: album_differs,
     }
@@ -355,6 +368,7 @@ pub fn twin_proposal(file: &FileTrack, twins: &[(f32, &crate::db::identify::Twin
             work: None,
             mb_work_id: None,
             composer: None,
+            mb_composer_id: None,
         }),
         keep_album,
     })
@@ -430,6 +444,12 @@ pub fn chosen(recording: RecordingDetail, found: Option<&MetadataCandidate>) -> 
         first_release_date: recording.first_release_date.or_else(|| found.and_then(|c| c.first_release_date.clone())),
         work: recording.work.or_else(|| found.and_then(|c| c.work.clone())),
         mb_work_id: recording.mb_work_id.or_else(|| found.and_then(|c| c.mb_work_id.clone())),
+        // The ids from where the names came from, so they stay in step.
+        mb_composer_id: if recording.composer.is_some() {
+            recording.mb_composer_id
+        } else {
+            found.and_then(|c| c.mb_composer_id.clone())
+        },
         composer: recording.composer.or_else(|| found.and_then(|c| c.composer.clone())),
     }
 }
@@ -591,6 +611,8 @@ mod tests {
             disc_number: None,
             duration_ms: None,
             from_names: false,
+            isrc: None,
+            barcode: None,
         }
     }
 
@@ -611,6 +633,7 @@ mod tests {
                         work: None,
                         mb_work_id: None,
                         composer: None,
+                        mb_composer_id: None,
                     });
                 }
                 index += 1;
@@ -632,6 +655,10 @@ mod tests {
             editions: 2,
             cover_art_url: None,
             tracks,
+            country: None,
+            formats: vec![],
+            barcode: None,
+            barcode_match: false,
         }
     }
 
@@ -728,7 +755,33 @@ mod tests {
             work: None,
             mb_work_id: None,
             composer: None,
+            mb_composer_id: None,
+            isrc_match: false,
         }
+    }
+
+    #[test]
+    fn the_recording_the_isrc_names_comes_first_and_is_not_weak() {
+        let f = bluebird();
+        let mut by_code = found(70, "Some Compilation", "coded");
+        by_code.isrc_match = true;
+        by_code.duration_ms = Some(240_000);
+        let p = track_proposal(&f, &[found(100, "Give It Up", "plain"), by_code]);
+        let x = p.proposal.expect("found");
+        assert_eq!(x.mb_recording_id, "coded");
+        assert!(!p.reasons.contains(&"weak"), "{:?}", p.reasons);
+    }
+
+    #[test]
+    fn the_release_the_barcode_names_is_chosen_without_a_rival() {
+        let files = files(2);
+        let a = release("a", &[2], 2);
+        let mut b = release("b", &[2], 2);
+        b.barcode_match = true;
+        let candidates = vec![a, b];
+        assert_eq!(choose(&files, &candidates), Some(1));
+        let (props, _) = album_proposals(&files, &candidates, 1);
+        assert!(props.iter().all(|p| !p.reasons.contains(&"ambiguous")), "{props:?}");
     }
 
     fn bluebird() -> FileTrack {

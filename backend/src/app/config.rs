@@ -51,6 +51,10 @@ pub struct AppConfig {
     #[serde(default)]
     pub acoustid: AcoustidConfig,
 
+    /// Identify runs' defaults (`IDENTIFY__*`); see [`IdentifyConfig`].
+    #[serde(default)]
+    pub identify: IdentifyConfig,
+
     /// Acoustic fingerprints of songs (`FINGERPRINT__MODE`), made with ffmpeg;
     /// see [`FingerprintConfig`].
     #[serde(default)]
@@ -471,6 +475,26 @@ pub struct MusicBrainzConfig {
     /// Who to contact about this server's requests, sent in the User-Agent as
     /// MusicBrainz asks: an e-mail address or a URL. Unset ⇒ the project's.
     pub contact: Option<String>,
+}
+
+/// Which edition an identify run prefers when several fit equally, unless the
+/// run says otherwise: `IDENTIFY__PREFER_COUNTRIES=CZ,XE` (MusicBrainz's codes,
+/// XE Europe, XW worldwide) and `IDENTIFY__PREFER_FORMATS=cd,digital`. Unset ⇒
+/// official studio album, then the earliest date.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct IdentifyConfig {
+    pub prefer_countries: Option<String>,
+    pub prefer_formats: Option<String>,
+}
+
+impl IdentifyConfig {
+    pub fn prefer(&self) -> crate::metadata::Prefer {
+        let list = |v: &Option<String>| {
+            v.as_deref().map(|s| s.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()).unwrap_or_default()
+        };
+        crate::metadata::Prefer { countries: list(&self.prefer_countries), formats: list(&self.prefer_formats) }
+    }
 }
 
 /// AcoustID (`ACOUSTID__API_KEY`, an application key from

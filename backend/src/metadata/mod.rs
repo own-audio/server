@@ -35,6 +35,48 @@ impl<'a> Identify<'a> {
         config.musicbrainz.enabled.then(|| public::MusicBrainz::new(&config.musicbrainz).map(Self::Public))
     }
 
+    /// [`Self::identify`] with the file's ISRC and the run's edition preferences.
+    /// The public API takes neither: it answers as [`Self::identify`] does.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn identify_hinted(
+        &self,
+        title: Option<&str>,
+        artist: Option<&str>,
+        album: Option<&str>,
+        duration_ms: Option<u64>,
+        limit: usize,
+        isrc: Option<&str>,
+        prefer: &Prefer,
+    ) -> anyhow::Result<Vec<MetadataCandidate>> {
+        match self {
+            Self::Mirror(m) => m.identify_hinted(title, artist, album, duration_ms, limit, isrc, prefer).await,
+            Self::Public(p) => p.identify(title, artist, album, duration_ms, limit).await,
+        }
+    }
+
+    /// [`Self::identify_album`] with the files' barcode and the edition preferences.
+    pub async fn identify_album_hinted(
+        &self,
+        artist: &str,
+        album: Option<&str>,
+        tracks: Vec<mirror::AlbumTrackQuery<'_>>,
+        barcode: Option<&str>,
+        prefer: &Prefer,
+    ) -> anyhow::Result<Vec<AlbumCandidate>> {
+        match self {
+            Self::Mirror(m) => m.identify_album_hinted(artist, album, tracks, barcode, prefer).await,
+            Self::Public(p) => p.identify_album(artist, album, tracks).await,
+        }
+    }
+
+    /// [`Self::recording`], its release chosen with the edition preferences.
+    pub async fn recording_preferring(&self, mb_recording_id: &str, mb_release_id: Option<&str>, prefer: &Prefer) -> anyhow::Result<RecordingDetail> {
+        match self {
+            Self::Mirror(m) => m.recording_preferring(mb_recording_id, mb_release_id, prefer).await,
+            Self::Public(p) => p.recording(mb_recording_id, mb_release_id).await,
+        }
+    }
+
     pub async fn identify(
         &self,
         title: Option<&str>,
@@ -70,6 +112,24 @@ impl<'a> Identify<'a> {
 }
 
 use serde::{Deserialize, Serialize};
+
+/// Which edition stands for a recording or an album when several fit equally:
+/// the first listed country (MusicBrainz's codes: ISO 3166-1, XE Europe, XW
+/// worldwide), then the first listed medium format ("cd", "vinyl", "digital").
+/// After official and studio album, before the earliest date.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct Prefer {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub countries: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub formats: Vec<String>,
+}
+
+impl Prefer {
+    pub fn is_empty(&self) -> bool {
+        self.countries.is_empty() && self.formats.is_empty()
+    }
+}
 
 /// One feed from the Podcast Index catalogue, as `music-metadata` returns it.
 ///
@@ -139,6 +199,10 @@ pub struct MetadataCandidate {
     /// check, used only for the single release chosen at apply time.
     pub cover_art_url: Option<String>,
     pub score: u8,
+    /// MusicBrainz lists the file's ISRC for this recording (asked with
+    /// [`Identify::identify_hinted`]); older services leave it out.
+    #[serde(default)]
+    pub isrc_match: bool,
     /// The chosen release's artist credit and release group, its earliest date and
     /// the release group's first, as MusicBrainz writes partial dates ("1963-05-27").
     /// `None` from a metadata service older than 2026-11-27, hence `default`.
@@ -158,6 +222,9 @@ pub struct MetadataCandidate {
     pub mb_work_id: Option<String>,
     #[serde(default)]
     pub composer: Option<String>,
+    /// The composers' MusicBrainz ids, "; "-separated in `composer`'s order.
+    #[serde(default)]
+    pub mb_composer_id: Option<String>,
 }
 
 /// One album a group of tracks could be, from the metadata service's
@@ -182,6 +249,16 @@ pub struct AlbumCandidate {
     pub track_count: i32,
     pub matched: u32,
     pub editions: u32,
+    /// The edition's country code, medium formats and barcode, and whether that
+    /// barcode is the files' (asked with [`Identify::identify_album_hinted`]).
+    #[serde(default)]
+    pub country: Option<String>,
+    #[serde(default)]
+    pub formats: Vec<String>,
+    #[serde(default)]
+    pub barcode: Option<String>,
+    #[serde(default)]
+    pub barcode_match: bool,
     pub cover_art_url: Option<String>,
     pub tracks: Vec<AlbumTrackMatch>,
 }
@@ -203,6 +280,9 @@ pub struct AlbumTrackMatch {
     pub mb_work_id: Option<String>,
     #[serde(default)]
     pub composer: Option<String>,
+    /// The composers' MusicBrainz ids, "; "-separated in `composer`'s order.
+    #[serde(default)]
+    pub mb_composer_id: Option<String>,
 }
 
 /// The full detail for one recording, fetched by id at apply time so the
@@ -238,4 +318,7 @@ pub struct RecordingDetail {
     pub mb_work_id: Option<String>,
     #[serde(default)]
     pub composer: Option<String>,
+    /// The composers' MusicBrainz ids, "; "-separated in `composer`'s order.
+    #[serde(default)]
+    pub mb_composer_id: Option<String>,
 }
