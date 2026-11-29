@@ -118,6 +118,7 @@ semver. Each release states the **API contract revision** it serves
   so switching between editions that share a title shows what changes. Recognising by sound
   puts the recording that came out first ahead of a later mix with the same score: "Mary Jane"
   from 1995 before its 2020 Dolby Atmos mix.
+- Organizer: the length in the comparison is only there to compare; it is not crossed out and says it is not written. Identify never writes MusicBrainz's length: the file's stays.
 - Organizer: a song called "Track 03", "Unknown" or just a number is not searched by that
   title. Every audiobook chapter called "Track 03" of the same length fitted it 100 %. The panel
   says the title names nothing and offers Recognise by sound; with an artist or album typed it

@@ -1219,6 +1219,8 @@
   "music.organize.mb.genericTitleNoSound": "“{title}” isn't a real title: a search finds only other songs with the same kind of name. Type its real title and artist, or paste a link from musicbrainz.org.",
   "music.organize.mb.identified": "Song identified",
   "music.organize.mb.lengthAuto": "Length {length}, compared automatically",
+  "music.organize.mb.lengthKept": "Only to compare: the length stays the one your file has.",
+  "music.organize.mb.lengthKeptShort": "not written",
   "music.organize.mb.libraryOnly": "Only your library changes; the file stays as it is.",
   "music.organize.mb.link": "musicbrainz.org/recording/…",
   "music.organize.mb.lowMatch": "{percent}% at best: none of these fits well. Try recognising the song by its sound.",

@@ -1219,6 +1219,8 @@
   "music.organize.mb.genericTitleNoSound": "„{title}“ ist kein echter Titel: Die Suche findet nur andere Titel mit ebenso allgemeinem Namen. Gib seinen echten Titel und Interpreten ein oder füge einen Link von musicbrainz.org ein.",
   "music.organize.mb.identified": "Titel identifiziert",
   "music.organize.mb.lengthAuto": "Länge {length}, wird automatisch verglichen",
+  "music.organize.mb.lengthKept": "Nur zum Vergleich: Die Länge bleibt die deiner Datei.",
+  "music.organize.mb.lengthKeptShort": "wird nicht übernommen",
   "music.organize.mb.libraryOnly": "Nur deine Bibliothek ändert sich, die Datei bleibt, wie sie ist.",
   "music.organize.mb.link": "musicbrainz.org/recording/…",
   "music.organize.mb.lowMatch": "Höchstens {percent} %: Nichts passt gut. Versuche, den Titel am Klang zu erkennen.",

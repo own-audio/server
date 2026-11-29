@@ -1219,6 +1219,8 @@
   "music.organize.mb.genericTitleNoSound": "« {title} » n'est pas un vrai titre : la recherche ne trouve que d'autres morceaux au nom tout aussi vague. Saisissez son vrai titre et son artiste, ou collez un lien de musicbrainz.org.",
   "music.organize.mb.identified": "Morceau identifié",
   "music.organize.mb.lengthAuto": "Durée {length}, comparée automatiquement",
+  "music.organize.mb.lengthKept": "Pour comparaison seulement : la durée reste celle de votre fichier.",
+  "music.organize.mb.lengthKeptShort": "non enregistrée",
   "music.organize.mb.libraryOnly": "Seule votre bibliothèque change ; le fichier reste tel quel.",
   "music.organize.mb.link": "musicbrainz.org/recording/…",
   "music.organize.mb.lowMatch": "{percent} % au mieux : rien ne correspond bien. Essayez de reconnaître le morceau au son.",

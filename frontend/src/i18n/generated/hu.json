@@ -1219,6 +1219,8 @@
   "music.organize.mb.genericTitleNoSound": "A(z) „{title}” nem valódi cím: a keresés csak más, ugyanilyen általános nevű dalokat talál. Írd be a valódi címét és előadóját, vagy illessz be egy musicbrainz.org-linket.",
   "music.organize.mb.identified": "Szám azonosítva",
   "music.organize.mb.lengthAuto": "Hossz: {length}, automatikusan összevetve",
+  "music.organize.mb.lengthKept": "Csak összehasonlításul: a hossz a fájlodé marad.",
+  "music.organize.mb.lengthKeptShort": "nem íródik be",
   "music.organize.mb.libraryOnly": "Csak a könyvtár változik, a fájl változatlan marad.",
   "music.organize.mb.link": "musicbrainz.org/recording/…",
   "music.organize.mb.lowMatch": "Legfeljebb {percent}%: egyik sem illik jól. Próbáld meg hang alapján felismerni a dalt.",

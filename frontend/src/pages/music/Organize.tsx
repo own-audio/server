@@ -891,7 +891,8 @@ function CandidateDetail({ song, candidate: c, songCover, applying, onUse }: {
           ["release", null, chosen ? [chosen.disambiguation, chosen.country, chosen.date, (chosen.formats ?? []).join(" + ")].filter(Boolean).join(" · ") : null],
           ["disc_number", song.disc_number, chosen?.disc ?? null],
           ["track_number", song.track_number, chosen?.position ?? c.track_number],
-          ["length", clock(song.duration_secs), c.duration_ms ? clock(c.duration_ms / 1000) : null],
+          // Only to compare: the length stays the file's.
+          ["length", clock(song.duration_secs), c.duration_ms ? clock(c.duration_ms / 1000) : null, "info"],
         ]}
       />
       <p className="text-xs text-muted">{t("music.organize.mb.libraryOnly")}</p>
@@ -951,7 +952,10 @@ function SongCard({ song, cover }: { song: OrganizeTrack; cover: string | null }
 }
 
 /** Field by field, Picard's way: the same in grey, what would change marked. */
-function Compare({ rows }: { rows: [string, unknown, unknown][] }) {
+/** A row whose MusicBrainz value is only shown, never written: the length is the file's. */
+type CompareRow = [string, unknown, unknown] | [string, unknown, unknown, "info"];
+
+function Compare({ rows }: { rows: CompareRow[] }) {
   const { t } = useT();
   const tx = loose(t);
   const show = (v: unknown) => (v == null || v === "" ? "—" : String(v));
@@ -965,13 +969,15 @@ function Compare({ rows }: { rows: [string, unknown, unknown][] }) {
         </tr>
       </thead>
       <tbody>
-        {rows.map(([key, now, mb]) => {
+        {rows.map(([key, now, mb, info]) => {
           const same = show(now).toLowerCase() === show(mb).toLowerCase();
           return (
             <tr key={key}>
               <td className="pr-2 text-muted">{tx(`music.organize.col.${camel(key)}`)}</td>
-              <td className={cn("pr-2", !same && "text-muted line-through")}>{show(now)}</td>
-              <td className={cn(same ? "text-muted" : "font-medium text-success-text")}>{show(mb)}</td>
+              <td className={cn("pr-2", !info && !same && "text-muted line-through")}>{show(now)}</td>
+              <td className={cn(info || same ? "text-muted" : "font-medium text-success-text")} title={info ? t("music.organize.mb.lengthKept") : undefined}>
+                {show(mb)}{info && !same ? ` · ${t("music.organize.mb.lengthKeptShort")}` : ""}
+              </td>
             </tr>
           );
         })}

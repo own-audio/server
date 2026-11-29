@@ -1225,6 +1225,8 @@ export interface MessageParams {
   "music.organize.mb.genericTitleNoSound": { "title": string | number };
   "music.organize.mb.identified": undefined;
   "music.organize.mb.lengthAuto": { "length": string | number };
+  "music.organize.mb.lengthKept": undefined;
+  "music.organize.mb.lengthKeptShort": undefined;
   "music.organize.mb.libraryOnly": undefined;
   "music.organize.mb.link": undefined;
   "music.organize.mb.lowMatch": { "percent": string | number };

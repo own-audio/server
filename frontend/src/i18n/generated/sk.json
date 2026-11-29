@@ -1219,6 +1219,8 @@
   "music.organize.mb.genericTitleNoSound": "„{title}“ nie je skutočný názov: vyhľadávanie nájde len iné skladby s rovnako všeobecným názvom. Napíš jej skutočný názov a interpreta alebo vlož odkaz z musicbrainz.org.",
   "music.organize.mb.identified": "Skladba identifikovaná",
   "music.organize.mb.lengthAuto": "Dĺžka {length}, porovnáva sa automaticky",
+  "music.organize.mb.lengthKept": "Len na porovnanie: dĺžka zostane taká, akú má tvoj súbor.",
+  "music.organize.mb.lengthKeptShort": "nezapíše sa",
   "music.organize.mb.libraryOnly": "Zmení sa len knižnica, súbor zostane, ako je.",
   "music.organize.mb.link": "musicbrainz.org/recording/…",
   "music.organize.mb.lowMatch": "Najviac {percent} %: žiadna možnosť nesedí dobre. Skús skladbu rozpoznať podľa zvuku.",

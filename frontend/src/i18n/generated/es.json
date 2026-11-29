@@ -1219,6 +1219,8 @@
   "music.organize.mb.genericTitleNoSound": "«{title}» no es un título real: la búsqueda solo encuentra otras canciones con un nombre igual de genérico. Escribe su título real y su intérprete, o pega un enlace de musicbrainz.org.",
   "music.organize.mb.identified": "Canción identificada",
   "music.organize.mb.lengthAuto": "Duración {length}, se compara automáticamente",
+  "music.organize.mb.lengthKept": "Solo para comparar: la duración sigue siendo la de tu archivo.",
+  "music.organize.mb.lengthKeptShort": "no se escribe",
   "music.organize.mb.libraryOnly": "Solo cambia tu biblioteca; el archivo queda como está.",
   "music.organize.mb.link": "musicbrainz.org/recording/…",
   "music.organize.mb.lowMatch": "{percent} % como mucho: ninguna encaja bien. Prueba a reconocer la canción por el sonido.",

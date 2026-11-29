@@ -5248,6 +5248,28 @@
     "it": "«{title}» non è un vero titolo: la ricerca trova solo altri brani con un nome altrettanto generico. Scrivi il suo vero titolo e l'artista, oppure incolla un link da musicbrainz.org.",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.organize.mb.lengthKept": {
+    "en": "Only to compare: the length stays the one your file has.",
+    "cs": "Jen pro srovnání: délka zůstane taková, jakou má tvůj soubor.",
+    "sk": "Len na porovnanie: dĺžka zostane taká, akú má tvoj súbor.",
+    "hu": "Csak összehasonlításul: a hossz a fájlodé marad.",
+    "de": "Nur zum Vergleich: Die Länge bleibt die deiner Datei.",
+    "fr": "Pour comparaison seulement : la durée reste celle de votre fichier.",
+    "es": "Solo para comparar: la duración sigue siendo la de tu archivo.",
+    "it": "Solo per confronto: la durata resta quella del tuo file.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.lengthKeptShort": {
+    "en": "not written",
+    "cs": "nezapíše se",
+    "sk": "nezapíše sa",
+    "hu": "nem íródik be",
+    "de": "wird nicht übernommen",
+    "fr": "non enregistrée",
+    "es": "no se escribe",
+    "it": "non viene scritta",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.organize.mb.use": {
     "en": "Use",
     "cs": "Použít",
