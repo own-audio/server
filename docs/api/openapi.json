@@ -18697,6 +18697,19 @@
             "type": "boolean",
             "description": "MusicBrainz lists the file's ISRC for this recording (asked with\n[`Identify::identify_hinted`]); older services leave it out."
           },
+          "release_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The chosen release's group type (Album, Single, EP, Other) and secondary\ntypes (Live, Compilation, …), from a metadata service since 2026-11-29."
+          },
+          "secondary_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "album_artist": {
             "type": [
               "string",

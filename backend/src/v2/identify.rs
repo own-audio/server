@@ -703,6 +703,9 @@ pub struct TrackSearch {
     pub title: Option<String>,
     pub artist: Option<String>,
     pub album: Option<String>,
+    /// The year the song came out, when the owner knows it (revision 22). Not a
+    /// filter: among candidates that fit about as well, that year's come first.
+    pub year: Option<i32>,
     /// At most this many, 1–25; 10 by default.
     pub limit: Option<usize>,
 }
@@ -724,9 +727,14 @@ async fn search(state: &AppState, duration_secs: Option<i32>, body: TrackSearch)
     }
     let duration_ms = duration_secs.filter(|s| *s > 0).map(|s| s as u64 * 1000);
     let limit = body.limit.unwrap_or(10).clamp(1, 25);
-    Ok(source(state)?
+    let mut found = source(state)?
         .identify(title.as_deref(), artist.as_deref(), album.as_deref(), duration_ms, limit)
-        .await?)
+        .await?;
+    // The source ranks on title, artist and length; the album typed counts too.
+    if let Some(title) = title.as_deref() {
+        matching::rank_search(title, artist.as_deref(), album.as_deref(), duration_ms, body.year, &mut found);
+    }
+    Ok(found)
 }
 
 #[derive(Deserialize, ToSchema)]

@@ -608,15 +608,57 @@ function MusicBrainzPane({ chosen, artist, onApplied, onArtistRenamed }: {
   );
 }
 
+/** The year a candidate first came out, else its release's. */
+function firstYear(c: RecordingCandidate): number | null {
+  const y = c.first_release_date ? Number(c.first_release_date.slice(0, 4)) : NaN;
+  return Number.isFinite(y) ? y : c.year ?? null;
+}
+
+/** What kind of release a candidate is on, when it is not a plain album. */
+function releaseKinds(c: RecordingCandidate): string[] {
+  const kinds = (c.secondary_types ?? []).map((k) => k.toLowerCase());
+  const primary = c.release_type?.toLowerCase();
+  if (primary && primary !== "album") kinds.unshift(primary === "broadcast" ? "other" : primary);
+  return kinds;
+}
+
+const KNOWN_KINDS = ["single", "ep", "live", "compilation", "soundtrack", "remix", "demo", "other"];
+
+/** Two album names the same once brackets ("(Disc 2)", "[Deluxe]"), case and
+ *  punctuation are set aside, or one the start of the other ("… Live"). */
+function sameAlbum(a: string, b: string): boolean {
+  const norm = (x: string) => x.toLowerCase().replace(/[([{].*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const [x, y] = [norm(a), norm(b)];
+  return !!x && !!y && (x === y || x.startsWith(y) || y.startsWith(x));
+}
+
+/** Seconds a candidate is off the song's length, signed; null when either lacks one. */
+function lengthOff(song: OrganizeTrack, c: RecordingCandidate): number | null {
+  if (!song.duration_secs || !c.duration_ms) return null;
+  return Math.round(c.duration_ms / 1000 - song.duration_secs);
+}
+
 function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => void }) {
   const { t } = useT();
+  const tx = loose(t);
   const [title, setTitle] = useState(song.title);
   const [artist, setArtist] = useState(song.artist ?? "");
   const [album, setAlbum] = useState(song.album ?? "");
+  const [year, setYear] = useState(song.year?.slice(0, 4) ?? "");
   const [link, setLink] = useState("");
   const [open, setOpen] = useState<RecordingCandidate | null>(null);
+  const [lastAlbum, setLastAlbum] = useState("");
   const search = useMutation({
-    mutationFn: () => searchRecordings(song.id, { title: title.trim() || undefined, artist: artist.trim() || undefined, album: album.trim() || undefined }),
+    mutationFn: () => {
+      setLastAlbum(album.trim());
+      const y = Number(year.trim());
+      return searchRecordings(song.id, {
+        title: title.trim() || undefined,
+        artist: artist.trim() || undefined,
+        album: album.trim() || undefined,
+        year: year.trim() && Number.isInteger(y) ? y : undefined,
+      });
+    },
     onError: (e) => toast.error(errorText(e, t("music.organize.mb.failed"))),
   });
   const apply = useMutation({
@@ -624,12 +666,25 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
     onSuccess: () => { toast.success(t("music.organize.mb.identified")); setOpen(null); onApplied(); },
     onError: (e) => toast.error(errorText(e, t("music.organize.mb.failed"))),
   });
+  const found = search.data ?? [];
+  // The first is marked the best match when its length agrees with the song's,
+  // and its album with the one typed, if any.
+  const close = (c: RecordingCandidate) => { const d = lengthOff(song, c); return d !== null && Math.abs(d) <= 3; };
+  const albumFits = (c: RecordingCandidate) => !lastAlbum || sameAlbum(lastAlbum, c.album ?? "");
+  const best = found.length > 0 && close(found[0]) && albumFits(found[0]) ? found[0] : null;
+  const songCover = song.has_cover ? `/api/v1/music/tracks/${song.id}/cover` : null;
   return (
     <div className="space-y-3">
+      <SongCard song={song} cover={songCover} />
+      <p className="text-xs text-muted">{t("music.organize.mb.findHint")}</p>
       <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); search.mutate(); }}>
         <Input className="h-9" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("music.organize.col.title")} aria-label={t("music.organize.col.title")} />
         <Input className="h-9" value={artist} onChange={(e) => setArtist(e.target.value)} placeholder={t("music.organize.col.artist")} aria-label={t("music.organize.col.artist")} />
         <Input className="h-9" value={album} onChange={(e) => setAlbum(e.target.value)} placeholder={t("music.organize.col.album")} aria-label={t("music.organize.col.album")} />
+        <div className="flex items-center gap-2">
+          <div className="w-24"><Input className="h-9" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value)} placeholder={t("music.organize.col.year")} aria-label={t("music.organize.col.year")} /></div>
+          {song.duration_secs ? <span className="text-xs text-muted">{t("music.organize.mb.lengthAuto", { length: clock(song.duration_secs) })}</span> : null}
+        </div>
         <Button type="submit" size="sm" variant="secondary" icon={<Search className="h-4 w-4" />} loading={search.isPending} disabled={!title.trim() && !artist.trim() && !album.trim()}>
           {t("music.organize.mb.search")}
         </Button>
@@ -637,39 +692,114 @@ function OneSong({ song, onApplied }: { song: OrganizeTrack; onApplied: () => vo
       </form>
       {search.data && search.data.length === 0 && <p className="text-xs text-muted">{t("music.organize.mb.nothing")}</p>}
       <ul className="space-y-1">
-        {(search.data ?? []).map((c) => (
-          <li key={`${c.mb_recording_id}/${c.mb_release_id ?? ""}`} className="rounded-card border border-border">
-            <button type="button" className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-bg-alt" onClick={() => setOpen(open === c ? null : c)}>
-              <CoverArchiveThumb release={c.mb_release_id} size={36} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{c.title}</span>
-                <span className="block truncate text-xs text-muted">{[c.artist, c.album, c.year].filter(Boolean).join(" · ")} {c.duration_ms ? `· ${clock(c.duration_ms / 1000)}` : ""}</span>
-              </span>
-            </button>
-            {open === c && (
-              <div className="border-t border-border p-2">
-                <Compare
-                  rows={[
-                    ["title", song.title, c.title],
-                    ["artist", song.artist, c.artist],
-                    ["album", song.album, c.album],
-                    ["track_number", song.track_number, c.track_number],
-                    ["length", clock(song.duration_secs), c.duration_ms ? clock(c.duration_ms / 1000) : null],
-                  ]}
-                />
-                <Button size="sm" className="mt-2" icon={<Check className="h-4 w-4" />} loading={apply.isPending}
-                  onClick={() => apply.mutate({ recording: c.mb_recording_id, release: c.mb_release_id })}>
-                  {t("music.organize.mb.use")}
-                </Button>
-              </div>
-            )}
-          </li>
-        ))}
+        {found.map((c) => {
+          const off = lengthOff(song, c);
+          const y = firstYear(c);
+          return (
+            <li key={`${c.mb_recording_id}/${c.mb_release_id ?? ""}`} className={cn("rounded-card border", c === best ? "border-accent" : "border-border")}>
+              <button type="button" className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-bg-alt" onClick={() => setOpen(open === c ? null : c)}>
+                <CoverArchiveThumb release={c.mb_release_id} size={36} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate">{c.title}</span>
+                    {c === best && <Pill tone="accent">{t("music.organize.mb.best")}</Pill>}
+                    {releaseKinds(c).map((k) => (
+                      <Pill key={k} tone={k === "live" ? "warning" : "neutral"}>{KNOWN_KINDS.includes(k) ? tx(`music.organize.mb.type.${k}`) : k}</Pill>
+                    ))}
+                  </span>
+                  <span className="block truncate text-xs text-muted">{[c.artist, c.album].filter(Boolean).join(" · ")}</span>
+                  <span className="block text-xs tabular-nums text-muted">
+                    {[y, c.duration_ms ? clock(c.duration_ms / 1000) : null].filter(Boolean).join(" · ")}
+                    {off !== null && (
+                      <span className={cn("ml-1 tabular-nums", Math.abs(off) <= 3 ? "text-success-text" : Math.abs(off) > 10 ? "text-warning" : "")}>
+                        ({off > 0 ? "+" : off < 0 ? "−" : "±"}{Math.abs(off)} s)
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </button>
+              {open === c && (
+                <div className="space-y-2 border-t border-border p-2">
+                  <div className="flex items-center gap-2 text-xs text-muted">
+                    <span className="w-16">{t("music.organize.mb.cover")}</span>
+                    <Cover kind="music" src={songCover} alt="" aspect="square" className="h-12 w-12 rounded-md" />
+                    <span aria-hidden>→</span>
+                    <CoverArchiveThumb release={c.mb_release_id} size={48} />
+                  </div>
+                  <Compare
+                    rows={[
+                      ["title", song.title, c.title],
+                      ["artist", song.artist, c.artist],
+                      ["album", song.album, c.album],
+                      ["year", song.year?.slice(0, 4), y],
+                      ["track_number", song.track_number, c.track_number],
+                      ["length", clock(song.duration_secs), c.duration_ms ? clock(c.duration_ms / 1000) : null],
+                    ]}
+                  />
+                  <p className="text-xs text-muted">{t("music.organize.mb.libraryOnly")}</p>
+                  <div className="flex items-center gap-3">
+                    <Button size="sm" icon={<Check className="h-4 w-4" />} loading={apply.isPending}
+                      onClick={() => apply.mutate({ recording: c.mb_recording_id, release: c.mb_release_id })}>
+                      {t("music.organize.mb.use")}
+                    </Button>
+                    <a className="text-xs text-accent hover:underline" target="_blank" rel="noreferrer"
+                      href={`https://musicbrainz.org/recording/${c.mb_recording_id}`}>
+                      {t("music.organize.mb.openMb")}
+                    </a>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (link.trim()) apply.mutate({ recording: link.trim() }); }}>
         <div className="flex-1"><Input className="h-9" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("music.organize.mb.link")} aria-label={t("music.organize.mb.link")} /></div>
         <Button type="submit" size="sm" variant="secondary" disabled={!link.trim()}>{t("music.organize.mb.use")}</Button>
       </form>
+    </div>
+  );
+}
+
+/** The selected song as it is now: its cover with play, its year and length. */
+function SongCard({ song, cover }: { song: OrganizeTrack; cover: string | null }) {
+  const { t } = useT();
+  const [starting, setStarting] = useState(false);
+  const current = usePlayerStore((s) => (s.track?.kind === "music" ? s.track.trackId : null));
+  const playing = usePlayerStore((s) => s.playing);
+  const mine = current === song.id && playing;
+  async function listen() {
+    setStarting(true);
+    try {
+      await playOne(song.id);
+    } catch (e) {
+      toast.error(errorText(e, t("music.organize.playFailed")));
+    } finally {
+      setStarting(false);
+    }
+  }
+  return (
+    <div className="rounded-card border border-border p-2">
+      <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">{t("music.organize.mb.yourSong")}</p>
+      <div className="flex items-center gap-3">
+        <div className="relative shrink-0">
+          <Cover kind="music" src={cover} alt="" aspect="square" className="h-16 w-16 rounded-md" />
+          <button
+            type="button"
+            onClick={() => void listen()}
+            disabled={starting}
+            aria-label={mine ? t("library.card.pause", { title: song.title }) : t("library.card.play", { title: song.title })}
+            className="absolute inset-0 flex items-center justify-center rounded-md bg-black/40 text-white hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {starting ? <Loader2 className="h-5 w-5 animate-spin" /> : mine ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 fill-current" />}
+          </button>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{song.title}</p>
+          <p className="truncate text-xs text-muted">{[song.artist, song.album].filter(Boolean).join(" · ") || "—"}</p>
+          <p className="text-xs tabular-nums text-muted">{[song.year?.slice(0, 4), song.duration_secs ? clock(song.duration_secs) : null].filter(Boolean).join(" · ") || "—"}</p>
+        </div>
+      </div>
     </div>
   );
 }

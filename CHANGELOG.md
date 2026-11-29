@@ -90,6 +90,14 @@ semver. Each release states the **API contract revision** it serves
   shown on `GET /recordings/{id}` as `work` (v2 revision 22): the whole work for a movement.
   Composers are credited as MusicBrainz artists, with their ids, and reverting the run that
   credited them takes them back.
+- Organizer, one song: a card with the song as it is now (cover with play, year, length), a
+  line on what to do, the year as a search field, and for each MusicBrainz candidate its first
+  year, its length with the difference from yours, and what it is (live, compilation, single).
+  The first candidate is marked "Best match" when its length and album agree. Opening one
+  shows both covers, the year in the comparison, a link to musicbrainz.org and that only the
+  library changes. v2 (revision 22): `year` on `POST /tracks/{id}/identity/search`, and the
+  search now ranks as a run does (title, length, album, artist), the year breaking near-ties;
+  `release_type` and `secondary_types` on recording candidates.
 
 ### Fixed
 

@@ -152,11 +152,16 @@ export interface RecordingCandidate {
   duration_ms?: number | null;
   track_number?: number | null;
   year?: number | null;
+  /** The release group's first release ("1990-09-21"); the year shown when present. */
+  first_release_date?: string | null;
+  /** Album, Single, EP, Other; and Live, Compilation, … (revision 22). */
+  release_type?: string | null;
+  secondary_types?: string[];
   genre?: string | null;
   score: number;
 }
 
-export async function searchRecordings(trackId: string, words: { title?: string; artist?: string; album?: string }): Promise<RecordingCandidate[]> {
+export async function searchRecordings(trackId: string, words: { title?: string; artist?: string; album?: string; year?: number }): Promise<RecordingCandidate[]> {
   const { data } = await api.post<{ items: RecordingCandidate[] }>(`/tracks/${trackId}/identity/search`, words, v2);
   return data.items;
 }

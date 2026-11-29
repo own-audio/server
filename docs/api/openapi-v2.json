@@ -4865,10 +4865,23 @@
               "null"
             ]
           },
+          "release_type": {
+            "description": "The chosen release's group type (Album, Single, EP, Other) and secondary\ntypes (Live, Compilation, …), from a metadata service since 2026-11-29.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "score": {
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "secondary_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "title": {
             "type": "string"
@@ -12585,6 +12598,14 @@
             "description": "What to search for, as the owner typed it: the file's own tags are often\nwhat is wrong (\"Track 02\", a typo, the artist in the title).",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "year": {
+            "description": "The year the song came out, when the owner knows it (revision 22). Not a\nfilter: among candidates that fit about as well, that year's come first.",
+            "format": "int32",
+            "type": [
+              "integer",
               "null"
             ]
           }

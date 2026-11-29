@@ -555,6 +555,35 @@ fn fit(file: &FileTrack, c: &MetadataCandidate) -> f32 {
     if artist_differs { f * 0.6 } else { f }
 }
 
+/// A search's candidates in the order a run would rank them for these words:
+/// title, length, album, artist as in [`fit`], and a little for the year the
+/// owner typed, which only breaks near-ties. Stable, so the source's order
+/// stays among equals.
+pub fn rank_search(
+    title: &str,
+    artist: Option<&str>,
+    album: Option<&str>,
+    duration_ms: Option<u64>,
+    year: Option<i32>,
+    found: &mut [MetadataCandidate],
+) {
+    let file = FileTrack {
+        id: Uuid::nil(),
+        title: title.to_string(),
+        artist: artist.map(str::to_string),
+        album: album.map(str::to_string),
+        track_number: None,
+        disc_number: None,
+        duration_ms,
+        from_names: false,
+        isrc: None,
+        barcode: None,
+    };
+    let first_year = |c: &MetadataCandidate| c.first_release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok()).or(c.year);
+    let score = |c: &MetadataCandidate| fit(&file, c) + if year.is_some() && first_year(c) == year { 0.05 } else { 0.0 };
+    found.sort_by(|a, b| score(b).total_cmp(&score(a)));
+}
+
 fn title_key(t: &str) -> String {
     let c = cut(t);
     if c.is_empty() { normalize(t) } else { c }
@@ -667,6 +696,15 @@ mod tests {
     }
 
     #[test]
+    fn a_search_ranks_the_album_typed_over_another_as_long() {
+        let mut found = vec![found(100, "War With Death", "other"), found(100, "Decade of Aggression Live", "live")];
+        found[0].duration_ms = Some(217_000);
+        found[1].duration_ms = Some(218_000);
+        rank_search("Bluebird", Some("Bonnie Raitt"), Some("Decade of Aggression (Disc 2)"), Some(217_000), None, &mut found);
+        assert_eq!(found[0].mb_recording_id, "live");
+    }
+
+    #[test]
     fn a_tag_crediting_a_guest_keeps_the_guest() {
         assert_eq!(fuller_credit(Some("NFK feat. East End Rockers"), Some("NFK".into())).as_deref(), Some("NFK feat. East End Rockers"));
         assert_eq!(fuller_credit(Some("Wings"), Some("Paul McCartney & Wings".into())).as_deref(), Some("Paul McCartney & Wings"));
@@ -757,6 +795,8 @@ mod tests {
             composer: None,
             mb_composer_id: None,
             isrc_match: false,
+            release_type: None,
+            secondary_types: vec![],
         }
     }
 

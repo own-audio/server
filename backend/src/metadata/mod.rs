@@ -203,6 +203,12 @@ pub struct MetadataCandidate {
     /// [`Identify::identify_hinted`]); older services leave it out.
     #[serde(default)]
     pub isrc_match: bool,
+    /// The chosen release's group type (Album, Single, EP, Other) and secondary
+    /// types (Live, Compilation, …), from a metadata service since 2026-11-29.
+    #[serde(default)]
+    pub release_type: Option<String>,
+    #[serde(default)]
+    pub secondary_types: Vec<String>,
     /// The chosen release's artist credit and release group, its earliest date and
     /// the release group's first, as MusicBrainz writes partial dates ("1963-05-27").
     /// `None` from a metadata service older than 2026-11-27, hence `default`.
