@@ -1166,6 +1166,7 @@ export interface MessageParams {
   "music.organize.col.genre": undefined;
   "music.organize.col.length": undefined;
   "music.organize.col.path": undefined;
+  "music.organize.col.release": undefined;
   "music.organize.col.state": undefined;
   "music.organize.col.title": undefined;
   "music.organize.col.trackNumber": undefined;

@@ -1160,6 +1160,7 @@
   "music.organize.col.genre": "Genre",
   "music.organize.col.length": "Durée",
   "music.organize.col.path": "Fichier",
+  "music.organize.col.release": "Édition",
   "music.organize.col.state": "État",
   "music.organize.col.title": "Titre",
   "music.organize.col.trackNumber": "#",

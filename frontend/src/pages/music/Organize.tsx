@@ -887,6 +887,8 @@ function CandidateDetail({ song, candidate: c, songCover, applying, onUse }: {
           // An album the file names as an edition of this one keeps its name (as the server does).
           ["album", song.album, keepsAlbum(song.album, chosen?.title ?? c.album) ? song.album : chosen?.title ?? c.album],
           ["year", song.year?.slice(0, 4), y],
+          // Editions often share a title: what tells the one chosen apart.
+          ["release", null, chosen ? [chosen.disambiguation, chosen.country, chosen.date, (chosen.formats ?? []).join(" + ")].filter(Boolean).join(" · ") : null],
           ["disc_number", song.disc_number, chosen?.disc ?? null],
           ["track_number", song.track_number, chosen?.position ?? c.track_number],
           ["length", clock(song.duration_secs), c.duration_ms ? clock(c.duration_ms / 1000) : null],

@@ -114,6 +114,10 @@ semver. Each release states the **API contract revision** it serves
   `POST /tracks/{id}/identity/sound` and `match_percent` on candidates; v1 (revision 30):
   `features.identify_by_sound`.
 - Organizer: a × in the search field clears it.
+- Organizer: the comparison shows the chosen release (its edition, country, date and format),
+  so switching between editions that share a title shows what changes. Recognising by sound
+  puts the recording that came out first ahead of a later mix with the same score: "Mary Jane"
+  from 1995 before its 2020 Dolby Atmos mix.
 - Organizer: a song called "Track 03", "Unknown" or just a number is not searched by that
   title. Every audiobook chapter called "Track 03" of the same length fitted it 100 %. The panel
   says the title names nothing and offers Recognise by sound; with an artist or album typed it

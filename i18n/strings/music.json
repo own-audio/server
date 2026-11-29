@@ -4544,6 +4544,17 @@
     "it": "#",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.organize.col.release": {
+    "en": "Release",
+    "cs": "Vydání",
+    "sk": "Vydanie",
+    "hu": "Kiadás",
+    "de": "Ausgabe",
+    "fr": "Édition",
+    "es": "Edición",
+    "it": "Edizione",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.organize.col.title": {
     "en": "Title",
     "cs": "Název",

@@ -931,6 +931,13 @@ pub async fn sound_track(family: FamilyContext, State(state): State<AppState>, P
             break;
         }
     }
+    // One sound is often several recordings: the original and a remaster or a new mix
+    // ("Mary Jane", 1995 and its 2020 Dolby Atmos mix). Within one score the one that
+    // came out first leads; stable, so AcoustID's order breaks the rest.
+    // The recording's own release date, not its release group's: a 2020 mix sits in the
+    // 1995 album's group.
+    let first = |c: &MetadataCandidate| c.release_date.clone().or_else(|| c.first_release_date.clone()).unwrap_or_else(|| "9999".into());
+    out.sort_by(|a, b| b.match_percent.cmp(&a.match_percent).then_with(|| first(a).cmp(&first(b))));
     Ok(Json(Candidates { items: out, generic_title: false }))
 }
 

@@ -1160,6 +1160,7 @@
   "music.organize.col.genre": "Žánr",
   "music.organize.col.length": "Délka",
   "music.organize.col.path": "Soubor",
+  "music.organize.col.release": "Vydání",
   "music.organize.col.state": "Stav",
   "music.organize.col.title": "Název",
   "music.organize.col.trackNumber": "#",
