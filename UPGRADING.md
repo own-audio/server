@@ -35,6 +35,14 @@ artist and album ids change once: Subsonic clients re-sync their library, and
 stars, ratings and artist photos are carried over by the server. Authors and
 book tags are per household now (they were one list for the whole server).
 
+From 1.0.9 to 1.0.10: nothing to do. The first start runs migrations 0136–0140 (fingerprint
+lengths, AcoustID usage, what identify read from a file, works, ISRCs and barcodes). New and
+optional, see INSTALL.md: `ACOUSTID_API_KEY` (off without one; with it, the
+fingerprints of songs nothing else identifies are sent to AcoustID) and the edition preferences
+`IDENTIFY_PREFER_COUNTRIES` and `IDENTIFY_PREFER_FORMATS`. Songs added before get their ISRC and
+barcode when they are rescanned. With your own `music-metadata`, update it to a build from
+2026-11-29 or later for edition preferences and finding compilations.
+
 From 1.0.8 to 1.0.9: nothing to do. The first start runs migration 0135 (pending Sign in with Apple
 answers for the Android apps) in seconds. To offer it, see INSTALL.md (Sign in with Apple).
 

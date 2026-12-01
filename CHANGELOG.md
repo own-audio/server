@@ -7,6 +7,16 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-01
+
+Contract revision 30. API v2 revision 22.
+
+Searching for an artist finds their albums, and the console's artist page shows all of their songs
+however the tags spell the name. Identify reads file names, barcodes and ISRCs, compares
+fingerprints, can ask AcoustID (off without a key), and stores years, composers and works; the
+organizer shows and compares MusicBrainz candidates and filters by column. The console also comes
+in six more languages. The first start runs migrations 0136–0140.
+
 ### Added
 
 - Organizer: with several songs selected, "Set for these songs" gives them all the album and
@@ -188,8 +198,8 @@ semver. Each release states the **API contract revision** it serves
 
 - The image builds FFmpeg 8.1.4 (was 8.1.3), a point release of fixes; its signature was checked
   against FFmpeg's release key.
-- Console: React Router 7.18.7 (was 7.18.4; GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj, both in
-  its server rendering, which the console does not use).
+- Console: React Router 7.18.7 (was 7.18.4; GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj, both
+  only in its framework mode, which the console does not use).
 
 ## [1.0.9] - 2026-11-24
 
