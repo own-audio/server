@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useMemo, useState, useDeferredValue } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Copy, Disc3, Download, ListMusic, ListPlus, Plus, ScanSearch, Sparkles, Tag, Ticket, User } from "lucide-react";
 import { MusicIcon } from "../../components/ui/CloudIcon";
@@ -19,6 +19,7 @@ import { useTrackActions } from "./useTrackActions";
 import { albumKey, parseAlbumKey } from "./albumKey";
 import Progressive from "../../components/library/Progressive";
 import VirtualRows from "../../components/library/VirtualRows";
+import { findArtist } from "./artistSongs";
 import UploadMusicDialog from "./UploadMusicDialog";
 import { CreatePlaylistDialog } from "./PlaylistTools";
 import { playTracks } from "../../lib/play";
@@ -48,6 +49,7 @@ const SORTS: { value: Sort; label: PlainKey }[] = [
 
 export default function MusicPage() {
   const params = useParams();
+  const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
   const uploading = pathname === "/music/upload";
   const navigate = useNavigate();
@@ -67,7 +69,7 @@ export default function MusicPage() {
   const { t } = useT();
 
   const selection: MusicSelection | null = params.artist
-    ? { kind: "artist", artist: decodeURIComponent(params.artist) }
+    ? { kind: "artist", artist: decodeURIComponent(params.artist), id: searchParams.get("id") ?? undefined }
     : params.albumKey
       ? { kind: "album", ...parseAlbumKey(decodeURIComponent(params.albumKey)) }
       : params.genre
@@ -188,12 +190,12 @@ export default function MusicPage() {
         const props = (a: (typeof list)[number]) => ({
           kind: "music" as const, title: a.artist, cover: artistImageUrl(a.artist), roundCover: true,
           subtitle: t("music.count.albumsAndSongs", { albums: a.album_count, songs: a.track_count }),
-          selected: selection?.kind === "artist" && selection.artist === a.artist,
-          onClick: () => navigate(`/music/artists/${encodeURIComponent(a.artist)}`),
+          selected: selection?.kind === "artist" && findArtist(list, selection.artist, selection.id) === a,
+          onClick: () => navigate(`/music/artists/${encodeURIComponent(a.artist)}?id=${a.id}`),
         });
         return view === "grid"
-          ? <MediaGrid dense><Progressive key={listKey} items={list} render={(a) => <MediaCard key={a.artist} {...props(a)} />} /></MediaGrid>
-          : <div className="p-3"><Progressive key={listKey} items={list} render={(a) => <MediaRow key={a.artist} {...props(a)} />} /></div>;
+          ? <MediaGrid dense><Progressive key={listKey} items={list} render={(a) => <MediaCard key={a.id} {...props(a)} />} /></MediaGrid>
+          : <div className="p-3"><Progressive key={listKey} items={list} render={(a) => <MediaRow key={a.id} {...props(a)} />} /></div>;
       }
       case "albums":
       case "concerts": {

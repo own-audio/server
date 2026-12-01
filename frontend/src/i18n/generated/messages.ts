@@ -697,6 +697,10 @@ export interface MessageParams {
   "home.activity.rowLabel": { "kind": string | number; "time": string | number; "days": number };
   "home.activity.rowSummary": { "time": string | number; "days": number };
   "home.activity.unavailable": undefined;
+  "home.androidTest.description": undefined;
+  "home.androidTest.hide": undefined;
+  "home.androidTest.link": undefined;
+  "home.androidTest.title": undefined;
   "home.continue.noBook": undefined;
   "home.continue.nothing": undefined;
   "home.continue.podcastFallback": undefined;
@@ -1207,6 +1211,10 @@ export interface MessageParams {
   "music.organize.filter.noGenre": undefined;
   "music.organize.filter.noYear": undefined;
   "music.organize.filter.unidentified": undefined;
+  "music.organize.filterClear": undefined;
+  "music.organize.filterColumn": { "column": string | number };
+  "music.organize.filterNone": undefined;
+  "music.organize.filterSearch": { "column": string | number };
   "music.organize.findArtist": undefined;
   "music.organize.folders": undefined;
   "music.organize.history": undefined;
@@ -1217,6 +1225,7 @@ export interface MessageParams {
   "music.organize.mb.bySound": undefined;
   "music.organize.mb.bySoundHint": undefined;
   "music.organize.mb.cover": undefined;
+  "music.organize.mb.editionsHint": undefined;
   "music.organize.mb.failed": undefined;
   "music.organize.mb.fetchCover": undefined;
   "music.organize.mb.findHint": undefined;
@@ -1246,11 +1255,13 @@ export interface MessageParams {
   "music.organize.mb.releases": { "count": number };
   "music.organize.mb.releasesHint": undefined;
   "music.organize.mb.search": undefined;
+  "music.organize.mb.setForAll": undefined;
   "music.organize.mb.showAll": { "count": number };
   "music.organize.mb.skip": undefined;
   "music.organize.mb.soundResults": undefined;
   "music.organize.mb.status.bootleg": undefined;
   "music.organize.mb.tooMany": undefined;
+  "music.organize.mb.trackCount": { "count": number };
   "music.organize.mb.tracks": { "tracks": string | number; "matched": string | number };
   "music.organize.mb.type.compilation": undefined;
   "music.organize.mb.type.demo": undefined;
@@ -1395,9 +1406,11 @@ export interface MessageParams {
   "music.upload.failed": { "count": number; "names": string | number };
   "music.upload.hint": undefined;
   "music.upload.jobFailed": undefined;
+  "music.upload.noAudio": undefined;
   "music.upload.progress": { "current": number; "total": number; "name": string | number };
   "music.upload.scanning": undefined;
   "music.upload.title": undefined;
+  "music.upload.tooLarge": undefined;
   "notFound.back": undefined;
   "notFound.body": undefined;
   "notFound.title": undefined;

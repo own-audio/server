@@ -11,6 +11,7 @@
 export const MUSIC_KEYS = [
   "music-tracks",
   "music-artists",
+  "music-artist-credits",
   "music-albums",
   "music-concerts",
   "music-genres",

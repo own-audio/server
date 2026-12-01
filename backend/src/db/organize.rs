@@ -132,6 +132,7 @@ pub fn sort_sql(sort: &str) -> Option<&'static str> {
         "album_artist" => "t.album_artist_key",
         "genre" => "lower(t.genre)",
         "track" => "t.disc_number, t.track_number",
+        "disc" => "t.disc_number, t.track_number",
         "year" => "al.release_date",
         "path" => "mo.object_key",
         "duration" => "t.duration_secs",

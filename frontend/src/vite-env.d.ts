@@ -9,6 +9,9 @@ interface ImportMetaEnv {
    *  check (a self-hosted server has no use for one; the hosted edition grants its welcome
    *  credit only to a confirmation that passed it). */
   readonly VITE_TURNSTILE_SITEKEY?: string;
+  /** Page that says how to test the Android apps. Set ⇒ Home shows a card linking to it, which
+   *  can be hidden. Unset ⇒ no card. */
+  readonly VITE_ANDROID_TEST_URL?: string;
 }
 
 interface ImportMeta {

@@ -799,6 +799,51 @@
     "it": "Invia un link. Ognuno ha il proprio account e condivide la libreria.",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "home.androidTest.title": {
+    "en": "The Android apps are ready to test",
+    "cs": "Aplikace pro Android jsou připravené k testování",
+    "sk": "Aplikácie pre Android sú pripravené na testovanie",
+    "hu": "Az Android-alkalmazások készen állnak a tesztelésre",
+    "de": "Die Android-Apps sind bereit zum Testen",
+    "fr": "Les apps Android sont prêtes à être testées",
+    "es": "Las apps para Android están listas para probarse",
+    "it": "Le app per Android sono pronte per essere provate",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "home.androidTest.description": {
+    "en": "Music, Books and Podcasts for phones and tablets, free and open source.",
+    "cs": "Music, Books a Podcasts pro telefony a tablety, zdarma a s otevřeným kódem.",
+    "sk": "Music, Books a Podcasts pre telefóny a tablety, zadarmo a s otvoreným kódom.",
+    "hu": "Music, Books és Podcasts telefonra és táblagépre, ingyenesen és nyílt forráskóddal.",
+    "de": "Music, Books und Podcasts für Smartphones und Tablets, kostenlos und quelloffen.",
+    "fr": "Music, Books et Podcasts pour téléphones et tablettes, gratuites et open source.",
+    "es": "Music, Books y Podcasts para teléfonos y tabletas, gratis y de código abierto.",
+    "it": "Music, Books e Podcasts per telefoni e tablet, gratuite e open source.",
+    "note": "Music, Books and Podcasts are the apps' names; do not translate them.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "home.androidTest.link": {
+    "en": "How to get them",
+    "cs": "Jak je získat",
+    "sk": "Ako ich získať",
+    "hu": "Hogyan szerezhetők be",
+    "de": "So bekommst du sie",
+    "fr": "Comment les obtenir",
+    "es": "Cómo conseguirlas",
+    "it": "Come ottenerle",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "home.androidTest.hide": {
+    "en": "Hide the Android invitation",
+    "cs": "Skrýt pozvánku k testování pro Android",
+    "sk": "Skryť pozvánku na testovanie pre Android",
+    "hu": "Az androidos meghívó elrejtése",
+    "de": "Android-Einladung ausblenden",
+    "fr": "Masquer l’invitation Android",
+    "es": "Ocultar la invitación de Android",
+    "it": "Nascondi l’invito per Android",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "home.activity.unavailable": {
     "en": "Listening activity isn't available right now.",
     "cs": "Aktivita poslechu teď není k dispozici.",

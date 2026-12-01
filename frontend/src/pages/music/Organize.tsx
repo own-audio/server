@@ -5,7 +5,8 @@
 // nothing is ever written to a file.
 import { useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AudioLines, Check, History, ImageUp, Loader2, Pause, Pencil, Play, Search, Undo2, X } from "lucide-react";
+import { AudioLines, Check, History, ImageUp, ListFilter, Loader2, Pause, Pencil, Play, Search, Undo2, X } from "lucide-react";
+import * as Popover from "@radix-ui/react-popover";
 import {
   EDITABLE,
   applyRelease,
@@ -24,6 +25,7 @@ import {
   uploadCover,
   type Contributor,
   type EditBatch,
+  type Facets,
   type OrganizeFilter,
   type OrganizeTrack,
   type RecordingCandidate,
@@ -56,7 +58,7 @@ const COLUMNS: { key: keyof OrganizeTrack; sort?: string; editable?: boolean; nu
   { key: "album", sort: "album", editable: true, width: "min-w-[9rem]" },
   { key: "album_artist", sort: "album_artist", editable: true, width: "min-w-[8rem]" },
   { key: "genre", sort: "genre", editable: true, width: "min-w-[6rem]" },
-  { key: "disc_number", editable: true, numeric: true, width: "w-12" },
+  { key: "disc_number", sort: "disc", editable: true, numeric: true, width: "w-12" },
   { key: "year", sort: "year", width: "w-14" },
   { key: "path", sort: "path", width: "min-w-[12rem]" },
 ];
@@ -240,6 +242,9 @@ export default function OrganizePage() {
               selected={selected}
               setSelected={setSelected}
               setDraft={setDraft}
+              facets={facets.data}
+              filter={filter}
+              onFilter={(f) => { setFilter((now) => ({ ...now, ...f })); setSelected(new Set()); }}
               sort={filter.sort}
               desc={!!filter.desc}
               onSort={(s) => setFilter((f) => ({ ...f, sort: s, desc: f.sort === s ? !f.desc : false }))}
@@ -343,8 +348,12 @@ function FilterItem({ active, label, sub, count, onClick }: { active: boolean; l
 
 // ── Middle: the songs ───────────────────────────────────────────────────────
 
-function SongTable({ rows, loading, drafts, selected, setSelected, setDraft, sort, desc, onSort }: {
+function SongTable({ rows, loading, drafts, selected, setSelected, setDraft, facets, filter, onFilter, sort, desc, onSort }: {
   rows: OrganizeTrack[];
+  facets?: Facets;
+  filter: OrganizeFilter;
+  /** Narrows the list by a column, keeping the rest of the filter. */
+  onFilter: (f: Partial<OrganizeFilter>) => void;
   loading: boolean;
   drafts: Drafts;
   selected: Set<string>;
@@ -403,14 +412,36 @@ function SongTable({ rows, loading, drafts, selected, setSelected, setDraft, sor
             </th>
             {COLUMNS.map((c) => (
               <th key={c.key} className={cn("px-2 py-1.5 font-medium", c.width)}>
-                {c.sort ? (
-                  <button type="button" className="hover:text-fg" onClick={() => onSort(c.sort!)}>
-                    {tx(`music.organize.col.${camel(c.key)}`)}{sort === c.sort ? (desc ? " ↓" : " ↑") : ""}
-                  </button>
-                ) : tx(`music.organize.col.${camel(c.key)}`)}
+                <span className="inline-flex items-center gap-1">
+                  {c.sort ? (
+                    <button type="button" className="hover:text-fg" onClick={() => onSort(c.sort!)}>
+                      {tx(`music.organize.col.${camel(c.key)}`)}{sort === c.sort ? (desc ? " ↓" : " ↑") : ""}
+                    </button>
+                  ) : tx(`music.organize.col.${camel(c.key)}`)}
+                  {c.key === "artist" && facets && (
+                    <ColumnFilter
+                      column={tx(`music.organize.col.${camel(c.key)}`)}
+                      options={facets.artists.map((a) => ({ key: a.name, label: a.name, count: a.tracks }))}
+                      active={filter.artist}
+                      onPick={(artist) => onFilter({ artist })}
+                    />
+                  )}
+                  {c.key === "album" && facets && (
+                    <ColumnFilter
+                      column={tx(`music.organize.col.${camel(c.key)}`)}
+                      options={facets.albums.map((a) => ({ key: a.id, label: a.title, sub: a.artist, count: a.tracks }))}
+                      active={filter.album_id}
+                      onPick={(album_id) => onFilter({ album_id })}
+                    />
+                  )}
+                </span>
               </th>
             ))}
-            <th className="w-14 px-2 py-1.5 font-medium">{t("music.organize.col.length")}</th>
+            <th className="w-14 px-2 py-1.5 font-medium">
+              <button type="button" className="hover:text-fg" onClick={() => onSort("duration")}>
+                {t("music.organize.col.length")}{sort === "duration" ? (desc ? " ↓" : " ↑") : ""}
+              </button>
+            </th>
             <th className="px-2 py-1.5 font-medium">{t("music.organize.col.state")}</th>
           </tr>
         </thead>
@@ -500,6 +531,53 @@ function SongTable({ rows, loading, drafts, selected, setSelected, setDraft, sor
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** A column's filter: the values the library has, with counts, to search and pick. */
+function ColumnFilter({ column, options, active, onPick }: {
+  column: string;
+  options: { key: string; label: string; sub?: string; count: number }[];
+  active?: string;
+  onPick: (key: string | undefined) => void;
+}) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = options.filter((o) => !needle || o.label.toLowerCase().includes(needle) || o.sub?.toLowerCase().includes(needle)).slice(0, 300);
+  const current = options.find((o) => o.key === active);
+  function pick(key: string | undefined) {
+    onPick(key);
+    setOpen(false);
+    setQ("");
+  }
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" aria-label={t("music.organize.filterColumn", { column })} title={current ? current.label : t("music.organize.filterColumn", { column })}
+          className={cn("flex h-5 w-5 items-center justify-center rounded hover:bg-bg-alt hover:text-fg", active && "bg-accent/15 text-accent-text")}>
+          <ListFilter className="h-3.5 w-3.5" />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="start" sideOffset={6}
+          className="z-[60] flex max-h-96 w-72 flex-col rounded-card border border-border bg-card p-2 text-sm font-normal shadow-pop animate-pop-in">
+          <Input autoFocus className="h-8" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("music.organize.filterSearch", { column })} aria-label={t("music.organize.filterSearch", { column })} />
+          <div className="scroll-subtle mt-1 min-h-0 flex-1 overflow-y-auto">
+            {active && (
+              <button type="button" onClick={() => pick(undefined)} className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-accent-text hover:bg-bg-alt">
+                <X className="h-3.5 w-3.5" />{t("music.organize.filterClear")}
+              </button>
+            )}
+            {shown.map((o) => (
+              <FilterItem key={o.key} active={o.key === active} label={o.label} sub={o.sub} count={o.count} onClick={() => pick(o.key)} />
+            ))}
+            {shown.length === 0 && <p className="px-2 py-1 text-xs text-muted">{t("music.organize.filterNone")}</p>}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -994,12 +1072,37 @@ function ManySongs({ songs, onApplied }: { songs: OrganizeTrack[]; onApplied: ()
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
   };
   const [album, setAlbum] = useState(common("album"));
-  const [artist, setArtist] = useState(common("album_artist") || common("artist"));
+  // "Various Artists" on songs that are all one artist's (a tagger's guess for an EP or
+  // a live set) would search a compilation: the artist they share is the better start.
+  const [artist, setArtist] = useState(() => {
+    const albumArtist = common("album_artist");
+    const artist = common("artist");
+    const oneArtist = !!artist && songs.every((s) => s.artist === artist);
+    return albumArtist && !(oneArtist && /^various( artists)?$/i.test(albumArtist.trim())) ? albumArtist : artist;
+  });
   const [chosen, setChosen] = useState<ReleaseCandidate | null>(null);
   const search = useMutation({
     mutationFn: () => searchReleases(songs.map((s) => s.id), { album: album.trim() || undefined, artist: artist.trim() || undefined }),
     onSuccess: (r) => setChosen(r[0] ?? null),
     onError: (e) => toast.error(errorText(e, t("music.organize.mb.failed"))),
+  });
+  // An empty field is left as it is, not cleared: clearing stays in "Edit selected".
+  const typed = { album: album.trim(), album_artist: artist.trim() };
+  const set = useMutation({
+    mutationFn: () => {
+      const fields: TrackFields = {};
+      if (typed.album) fields.album = typed.album;
+      if (typed.album_artist) fields.album_artist = typed.album_artist;
+      return saveTracks(songs.map((s) => ({ id: s.id, ...fields })));
+    },
+    onSuccess: (s) => {
+      onApplied();
+      toast.withAction(t("music.organize.saved", { count: s.updated }), {
+        label: t("music.organize.undo"),
+        onClick: () => void undoBatch(s.batch_id).then(onApplied),
+      });
+    },
+    onError: (e) => toast.error(errorText(e, t("music.organize.saveFailed"))),
   });
   if (songs.length > 100) return <p className="text-muted">{t("music.organize.mb.tooMany")}</p>;
   return (
@@ -1008,9 +1111,15 @@ function ManySongs({ songs, onApplied }: { songs: OrganizeTrack[]; onApplied: ()
       <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); search.mutate(); }}>
         <Input className="h-9" value={album} onChange={(e) => setAlbum(e.target.value)} placeholder={t("music.organize.col.album")} aria-label={t("music.organize.col.album")} />
         <Input className="h-9" value={artist} onChange={(e) => setArtist(e.target.value)} placeholder={t("music.organize.col.albumArtist")} aria-label={t("music.organize.col.albumArtist")} />
-        <Button type="submit" size="sm" variant="secondary" icon={<Search className="h-4 w-4" />} loading={search.isPending}>
-          {t("music.organize.mb.findRelease")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" variant="secondary" icon={<Search className="h-4 w-4" />} loading={search.isPending}>
+            {t("music.organize.mb.findRelease")}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" icon={<Pencil className="h-4 w-4" />} loading={set.isPending}
+            disabled={!typed.album && !typed.album_artist} onClick={() => set.mutate()}>
+            {t("music.organize.mb.setForAll")}
+          </Button>
+        </div>
       </form>
       {search.data && search.data.length === 0 && <p className="text-xs text-muted">{t("music.organize.mb.nothing")}</p>}
       {(search.data ?? []).length > 0 && (
@@ -1049,16 +1158,30 @@ function ReleasePairs({ release, songs, onApplied }: { release: ReleaseCandidate
   const [cover, setCover] = useState(true);
   const [genre, setGenre] = useState(false);
   const options = release.tracks.slice().sort((a, b) => a.disc - b.disc || a.position - b.position);
+  // The album's editions (country, format, year): the releases of its group that one
+  // of the matched recordings is on.
+  const [edition, setEdition] = useState(release.mb_release_id);
+  const [allEditions, setAllEditions] = useState(false);
+  const probe = release.tracks[0]?.mb_recording_id;
+  const onIt = useQuery({ queryKey: ["recording-releases", probe], queryFn: () => recordingReleases(probe!), enabled: !!probe, staleTime: 300_000 });
+  const editions = useMemo(() => {
+    const seen = new Map<string, RecordingRelease>();
+    for (const r of onIt.data ?? []) if (r.mb_release_group_id === release.mb_release_group_id && !seen.has(r.mb_release_id)) seen.set(r.mb_release_id, r);
+    const rank = (r: RecordingRelease) => (r.mb_release_id === release.mb_release_id ? 0 : r.track_count === release.track_count ? 1 : 2);
+    return [...seen.values()].sort((a, b) => rank(a) - rank(b) || (a.date ?? "9").localeCompare(b.date ?? "9"));
+  }, [onIt.data, release]);
+  const shownEditions = allEditions || editions.length <= 5 ? editions : [...editions.slice(0, 5), ...editions.slice(5).filter((r) => r.mb_release_id === edition)];
   const apply = useMutation({
     mutationFn: () => applyRelease({
-      release: release.mb_release_id,
+      release: edition,
       fetch_cover: cover,
       use_genre: genre,
       tracks: Object.entries(pairs)
         .filter(([, v]) => v)
         .map(([id, v]) => {
           const [disc, , recording] = v.split(":");
-          return { id, recording, disc: Number(disc) || null };
+          // Another edition can split its discs differently: the server then numbers from it.
+          return { id, recording, disc: edition === release.mb_release_id ? Number(disc) || null : null };
         }),
     }),
     onSuccess: (s) => {
@@ -1073,6 +1196,36 @@ function ReleasePairs({ release, songs, onApplied }: { release: ReleaseCandidate
   const count = Object.values(pairs).filter(Boolean).length;
   return (
     <div className="space-y-2 rounded-card border border-border p-2">
+      {editions.length > 1 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium">{t("music.organize.mb.releases", { count: editions.length })}</p>
+          <p className="text-xs text-muted">{t("music.organize.mb.editionsHint")}</p>
+          <ul className="space-y-1">
+            {shownEditions.map((r) => (
+              <li key={r.mb_release_id}>
+                <button type="button" onClick={() => setEdition(r.mb_release_id)}
+                  className={cn("flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-xs hover:bg-bg-alt",
+                    r.mb_release_id === edition ? "border-accent bg-bg-alt" : "border-transparent")}>
+                  <CoverArchiveThumb release={r.mb_release_id} size={28} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1">
+                      <span className="font-medium">{r.title}</span>
+                      {r.disambiguation && <span className="text-muted">({r.disambiguation})</span>}
+                      {r.status && r.status !== "Official" && <Pill tone="warning">{r.status === "Bootleg" ? t("music.organize.mb.status.bootleg") : r.status.toLowerCase()}</Pill>}
+                    </span>
+                    <span className="block text-muted">
+                      {[r.country, r.date, (r.formats ?? []).join(" + "), t("music.organize.mb.trackCount", { count: r.track_count })].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!allEditions && editions.length > 5 && (
+            <button type="button" className="text-xs text-accent hover:underline" onClick={() => setAllEditions(true)}>{t("music.organize.mb.showAll", { count: editions.length })}</button>
+          )}
+        </div>
+      )}
       <ul className="space-y-1">
         {songs.map((s) => {
           const v = pairs[s.id] ?? "";

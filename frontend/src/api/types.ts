@@ -269,6 +269,8 @@ export interface MusicTrack {
 }
 
 export interface ArtistSummary {
+  /** The contributor; the same however a song spells the name. */
+  id: string;
   artist: string;
   album_count: number;
   track_count: number;

@@ -1175,6 +1175,29 @@
     "it": "{count, plural, one {# file non caricato} many {# di file non caricati} other {# file non caricati}}: {names}",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.upload.tooLarge": {
+    "en": "too large for this server or the proxy in front of it",
+    "cs": "příliš velký pro tento server nebo proxy před ním",
+    "sk": "príliš veľký pre tento server alebo proxy pred ním",
+    "hu": "túl nagy ennek a szervernek vagy az előtte lévő proxynak",
+    "de": "zu groß für diesen Server oder den Proxy davor",
+    "fr": "trop volumineux pour ce serveur ou le proxy placé devant",
+    "es": "demasiado grande para este servidor o el proxy que tiene delante",
+    "it": "troppo grande per questo server o per il proxy che lo precede",
+    "note": "Why one file did not upload; in brackets after its name.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.upload.noAudio": {
+    "en": "No audio files found. Archives (RAR, ZIP) have to be unpacked first; then add the folder.",
+    "cs": "Nenašly se žádné zvukové soubory. Archivy (RAR, ZIP) nejdřív rozbalte a pak přidejte složku.",
+    "sk": "Nenašli sa žiadne zvukové súbory. Archívy (RAR, ZIP) najprv rozbaľte a potom pridajte priečinok.",
+    "hu": "Nem található hangfájl. Az archívumokat (RAR, ZIP) előbb csomagolja ki, majd adja hozzá a mappát.",
+    "de": "Keine Audiodateien gefunden. Archive (RAR, ZIP) zuerst entpacken und dann den Ordner hinzufügen.",
+    "fr": "Aucun fichier audio trouvé. Décompressez d’abord les archives (RAR, ZIP), puis ajoutez le dossier.",
+    "es": "No se han encontrado archivos de audio. Descomprime primero los archivos RAR o ZIP y luego añade la carpeta.",
+    "it": "Nessun file audio trovato. Estrai prima gli archivi (RAR, ZIP), poi aggiungi la cartella.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.identify.unknown": {
     "en": "Unknown",
     "cs": "Neznámé",
@@ -6016,6 +6039,83 @@
     "fr": "Les albums n’ont pas été fusionnés",
     "es": "No se han fusionado los álbumes",
     "it": "Gli album non sono stati uniti",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.setForAll": {
+    "en": "Set for these songs",
+    "cs": "Nastavit těmto skladbám",
+    "sk": "Nastaviť týmto skladbám",
+    "hu": "Beállítás ezekhez a dalokhoz",
+    "de": "Für diese Titel setzen",
+    "fr": "Appliquer à ces titres",
+    "es": "Aplicar a estas canciones",
+    "it": "Imposta per questi brani",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.filterColumn": {
+    "en": "Filter by {column}",
+    "cs": "Filtrovat podle sloupce {column}",
+    "sk": "Filtrovať podľa stĺpca {column}",
+    "hu": "Szűrés: {column}",
+    "de": "Nach {column} filtern",
+    "fr": "Filtrer par {column}",
+    "es": "Filtrar por {column}",
+    "it": "Filtra per {column}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.filterSearch": {
+    "en": "Search {column}",
+    "cs": "Hledat ve sloupci {column}",
+    "sk": "Hľadať v stĺpci {column}",
+    "hu": "Keresés: {column}",
+    "de": "{column} suchen",
+    "fr": "Rechercher : {column}",
+    "es": "Buscar en {column}",
+    "it": "Cerca in {column}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.filterClear": {
+    "en": "Show all",
+    "cs": "Zobrazit vše",
+    "sk": "Zobraziť všetko",
+    "hu": "Összes mutatása",
+    "de": "Alle anzeigen",
+    "fr": "Tout afficher",
+    "es": "Mostrar todo",
+    "it": "Mostra tutto",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.filterNone": {
+    "en": "Nothing matches.",
+    "cs": "Nic neodpovídá.",
+    "sk": "Nič nezodpovedá.",
+    "hu": "Nincs találat.",
+    "de": "Nichts gefunden.",
+    "fr": "Aucun résultat.",
+    "es": "No hay coincidencias.",
+    "it": "Nessun risultato.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.editionsHint": {
+    "en": "The album came out in several editions. Pick the one your files are from.",
+    "cs": "Album vyšlo v několika vydáních. Vyber to, ze kterého jsou tvoje soubory.",
+    "sk": "Album vyšiel vo viacerých vydaniach. Vyber to, z ktorého sú tvoje súbory.",
+    "hu": "Az album több kiadásban jelent meg. Válaszd ki, melyikből vannak a fájljaid.",
+    "de": "Das Album ist in mehreren Ausgaben erschienen. Wähle die, aus der deine Dateien stammen.",
+    "fr": "L'album existe en plusieurs éditions. Choisis celle dont viennent tes fichiers.",
+    "es": "El álbum salió en varias ediciones. Elige la de tus archivos.",
+    "it": "L'album è uscito in più edizioni. Scegli quella da cui vengono i tuoi file.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.trackCount": {
+    "en": "{count, plural, one {# track} other {# tracks}}",
+    "cs": "{count, plural, one {# stopa} few {# stopy} other {# stop}}",
+    "sk": "{count, plural, one {# stopa} few {# stopy} other {# stôp}}",
+    "hu": "{count, plural, one {# szám} other {# szám}}",
+    "de": "{count, plural, one {# Titel} other {# Titel}}",
+    "fr": "{count, plural, one {# piste} many {# pistes} other {# pistes}}",
+    "es": "{count, plural, one {# pista} many {# pistas} other {# pistas}}",
+    "it": "{count, plural, one {# traccia} many {# tracce} other {# tracce}}",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   }
 }

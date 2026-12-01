@@ -21,6 +21,7 @@ import { Button, IconButton, Cover, Dialog, DialogContent, EmptyState, Skeleton 
 import { MediaCard } from "../../components/library/MediaCard";
 import { albumKey } from "../music/albumKey";
 import { ALL_WIDGETS, useHomeWidgets, type HomeWidgetId } from "./widgets";
+import { AndroidTestCard } from "./AndroidTestCard";
 import { GetStarted } from "./GetStarted";
 import { ActivityWidget } from "./ActivityWidget";
 import { WeekSummaryWidget } from "./WeekSummaryWidget";
@@ -690,6 +691,7 @@ export default function HomePage() {
       width="max-w-6xl"
     >
       <GetStarted />
+      <AndroidTestCard />
 
       {enabled.length === 0 && (
         <EmptyState

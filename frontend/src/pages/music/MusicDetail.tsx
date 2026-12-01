@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "r
 import { useQuery } from "@tanstack/react-query";
 import { Check, CheckSquare, ListMusic, Pencil, Play, ScanSearch, Share2, Shuffle, Sparkles, Ticket, Users, UserX, Disc3, Combine } from "lucide-react";
 import { useServerFeatures } from "../../lib/features";
-import { artistImageUrl, deletePlaylist, deleteTrack, keepPlaylist, listAlbums, listPlaylistTracks, listTracks, getPlaylist, setReleaseKind, setTrackVisibility } from "../../api/music";
+import { artistImageUrl, deletePlaylist, deleteTrack, getArtistCredits, keepPlaylist, listAlbums, listArtists, listPlaylistTracks, listTracks, getPlaylist, setReleaseKind, setTrackVisibility } from "../../api/music";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatDuration } from "../../lib/format";
 import { playTracks, shuffleTracks } from "../../lib/play";
@@ -14,6 +14,7 @@ import EditAlbumDialog from "./EditAlbumDialog";
 import MergeAlbumsDialog from "./MergeAlbumsDialog";
 import ArtistAlbums from "./ArtistAlbums";
 import { albumsOf, artistAlbumKey } from "./albumGroups";
+import { findArtist, inAlbumOrder, songsOf } from "./artistSongs";
 import { cn } from "../../lib/cn";
 import { Button, Cover, EmptyState, Skeleton, MenuItem, toast } from "../../components/ui";
 import { EditPlaylistSheet, SharePlaylistDialog } from "./PlaylistTools";
@@ -37,7 +38,7 @@ import { useT } from "../../i18n";
 
 export type MusicSelection =
   | { kind: "allSongs" }
-  | { kind: "artist"; artist: string }
+  | { kind: "artist"; artist: string; id?: string }
   | { kind: "album"; artist: string; album: string; id?: string }
   | { kind: "genre"; genre: string }
   | { kind: "playlist"; playlistId: string };
@@ -69,6 +70,10 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
   const playlist = useQuery({ queryKey: ["playlist", isPlaylist ? selection.playlistId : ""], queryFn: () => getPlaylist((selection as { playlistId: string }).playlistId), enabled: isPlaylist });
   // Every selection: the album header uses it, and so does any track without a picture of its own.
   const albums = useQuery({ queryKey: ["music-albums"], queryFn: () => listAlbums() });
+  const isArtist = selection.kind === "artist";
+  const artists = useQuery({ queryKey: ["music-artists"], queryFn: listArtists, enabled: isArtist });
+  const artist = isArtist ? findArtist(artists.data ?? [], selection.artist, selection.id) : undefined;
+  const credits = useQuery({ queryKey: ["music-artist-credits", artist?.id], queryFn: () => getArtistCredits(artist!.id), enabled: !!artist });
   const { features } = useServerFeatures();
   // An album marked live is listed under Concerts (any member who sees it may mark it).
   const albumSummary = selection.kind === "album" && selection.id ? albums.data?.find((a) => a.id === selection.id) : undefined;
@@ -99,7 +104,7 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
     const list = allTracks.data ?? [];
     switch (selection.kind) {
       // "Unknown Artist"/"Unknown Album" are the server's grouping values, not UI text.
-      case "artist": return list.filter((tr) => (tr.artist ?? "Unknown Artist") === selection.artist);
+      case "artist": return songsOf(list, artist?.artist ?? selection.artist, artist ? credits.data : undefined).sort(inAlbumOrder);
       case "album": return list.filter((tr) => selection.id && tr.album_id
           ? tr.album_id === selection.id
           : (tr.artist ?? "Unknown Artist") === selection.artist && (tr.album ?? "Unknown Album") === selection.album)
@@ -107,12 +112,12 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
       case "genre": return list.filter((tr) => (tr.genre ?? "") === selection.genre);
       default: return list;
     }
-  }, [isPlaylist, playlistTracks.data, allTracks.data, selection]);
+  }, [isPlaylist, playlistTracks.data, allTracks.data, selection, artist, credits.data]);
 
   /* Artist → albums → songs: an artist's songs split by album in a column of
      their own; the album picked is in the address, so a link keeps it. */
   const [searchParams, setSearchParams] = useSearchParams();
-  const artistName = selection.kind === "artist" ? selection.artist : null;
+  const artistName = selection.kind === "artist" ? artist?.artist ?? selection.artist : null;
   const artistAlbums = useMemo(
     () => (artistName != null ? albumsOf(selectedTracks, "Unknown Album", artistName) : []),
     [artistName, selectedTracks],
@@ -193,13 +198,13 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
       : selection.kind === "album"
         ? { kind: "album", label: heading, path: `/music/albums/${encodeURIComponent(albumKey(selection.artist, selection.album, selection.id))}` }
         : selection.kind === "artist"
-          ? { kind: "artist", label: heading, path: `/music/artists/${encodeURIComponent(selection.artist)}` }
+          ? { kind: "artist", label: heading, path: `/music/artists/${encodeURIComponent(selection.artist)}${selection.id ? `?id=${selection.id}` : ""}` }
           : selection.kind === "genre"
             ? { kind: "genre", label: heading, path: `/music/genres/${encodeURIComponent(selection.genre)}` }
             : null;
 
   const totalSecs = tracks.reduce((sum, t) => sum + (t.duration_secs ?? 0), 0);
-  const isLoading = (isPlaylist ? playlistTracks.isLoading : allTracks.isLoading);
+  const isLoading = (isPlaylist ? playlistTracks.isLoading : allTracks.isLoading || (artists.isLoading && artists.fetchStatus !== "paused") || (credits.isLoading && credits.fetchStatus !== "paused"));
 
   const keep = useMutation({
     mutationFn: () => keepPlaylist((selection as { playlistId: string }).playlistId),

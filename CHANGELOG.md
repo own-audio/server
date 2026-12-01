@@ -13,6 +13,13 @@ semver. Each release states the **API contract revision** it serves
 
 ### Added
 
+- Organizer: with several songs selected, "Set for these songs" gives them all the album and
+  album artist typed in the panel, as one change with Undo.
+- Organizer: the Artist and Album columns have a filter with the library's values and counts,
+  and the list sorts by disc and by length too. With several songs and a release chosen, its
+  editions (country, date, format, tracks) are listed to pick the one the files are from.
+- Console: a card on Home that invites people to test the Android apps, which can be hidden. Only
+  a build with `VITE_ANDROID_TEST_URL` shows it; hiding it is remembered in the browser.
 - Console in Slovak, Hungarian, German, French, Spanish (Spain) and Italian, next to English and
   Czech. The browser's language picks it (`de-AT` gets German, an unknown language English);
   Settings → Language is now a list with each language under its own name. The six are machine
@@ -133,6 +140,16 @@ semver. Each release states the **API contract revision** it serves
 
 ### Fixed
 
+- Console: an artist's page shows the songs the artist list counts. It compared the name letter by
+  letter, so "LINKIN PARK" left out songs tagged "Linkin Park" and those credited through their
+  album. Songs go album by album, in order ("Track 2" before "Track 10").
+- Console: adding music says when nothing chosen is audio (a RAR did nothing at all) and why a file
+  did not upload (too large, or the server's own reason), and the organizer shows the new songs.
+- "Find the release" finds a compilation: each song is looked up by its own artist instead of
+  "Various Artists", and the album name matches without its bracketed note and punctuation
+  (needs music-metadata from 2026-11-29).
+- With several songs selected, an album artist "Various Artists" on songs that all share one
+  artist no longer goes into the search: the panel starts from that artist.
 - Identify no longer drops a guest from the artist: a song tagged "NFK feat. East End Rockers"
   that MusicBrainz credits to "NFK" keeps the tag's credit, in both write modes.
 - Identify: of the recordings AcoustID links to one sound, the one the file's title names is

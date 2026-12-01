@@ -141,6 +141,30 @@ export async function listArtists(): Promise<ArtistSummary[]> {
   return data;
 }
 
+/** The songs and the albums `artistId` is credited on as an artist: what the
+ *  artist list counts. Not the rest the filters also find, a composer's songs
+ *  and the compilations with one song of theirs. */
+export async function getArtistCredits(artistId: string): Promise<{ trackIds: string[]; albumIds: string[] }> {
+  type Credited = { id: string; credits: { contributor_id: string; role: string }[] };
+  const all = async (path: string) => {
+    const ids: string[] = [];
+    let cursor: string | null | undefined;
+    do {
+      const { data } = await api.get<{ items: Credited[]; next?: string | null }>(path, {
+        ...v2,
+        params: { contributor_id: artistId, limit: 500, cursor: cursor ?? undefined },
+      });
+      for (const item of data.items) {
+        if (item.credits.some((c) => c.contributor_id === artistId && c.role === "artist")) ids.push(item.id);
+      }
+      cursor = data.next;
+    } while (cursor);
+    return ids;
+  };
+  const [trackIds, albumIds] = await Promise.all([all("/tracks"), all("/albums")]);
+  return { trackIds, albumIds };
+}
+
 export async function listAlbums(artist?: string, kind?: string): Promise<AlbumSummary[]> {
   const params = { ...(artist ? { artist } : {}), ...(kind ? { kind } : {}) };
   const { data } = await api.get<AlbumSummary[]>("/music/albums", { params: Object.keys(params).length ? params : undefined });
