@@ -13,3 +13,13 @@ frontend/src/i18n/generated/*.bak
 .docker-certs/*.pem
 backend/ui/
 /backups/
+# Wrangler keeps the Cloudflare account id and name here.
+.wrangler/
+.dev.vars*
+# Keys and certificates.
+*.pem
+*.p8
+*.p12
+*.key
+*.jks
+*.keystore
