@@ -11510,6 +11510,7 @@
       "SearchAnswer": {
         "properties": {
           "albums": {
+            "description": "Whose title or artist matches.",
             "items": {
               "$ref": "#/components/schemas/Album"
             },

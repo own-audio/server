@@ -1325,13 +1325,18 @@ pub async fn order_playlist(pool: &PgPool, playlist_id: Uuid, first: &[Uuid]) ->
 
 // ── Search, random tracks, plays (V10) ───────────────────────────────────────
 
-/// Contributors credited as artists on something visible whose name holds `q`;
-/// names that start with it first.
+/// The name `k.name` holds `$4`, or starts with it once its spaces are left out: "linkinpark"
+/// finds "LINKIN PARK". Only for one word of four letters or more; shorter ones match too much.
+const NAME_MATCHES: &str = "(k.name ILIKE '%' || $4 || '%'
+    OR (length($4) >= 4 AND strpos($4, ' ') = 0 AND replace(k.name, ' ', '') ILIKE $4 || '%'))";
+
+/// Contributors credited as artists on something visible whose name matches `q`;
+/// names that start with it first, then names that hold it.
 pub async fn search_artists(pool: &PgPool, viewer: Viewer, q: &str, limit: i64) -> anyhow::Result<Vec<ContributorRow>> {
     let sql = format!(
         "SELECT {CONTRIBUTOR_COLS} FROM contributors k
-          WHERE k.family_id = $2 AND k.name ILIKE '%' || $4 || '%' AND {}
-          ORDER BY (k.name ILIKE $4 || '%') DESC, lower(COALESCE(k.sort_name, k.name)), k.id
+          WHERE k.family_id = $2 AND {NAME_MATCHES} AND {}
+          ORDER BY (k.name ILIKE $4 || '%') DESC, (k.name ILIKE '%' || $4 || '%') DESC, lower(COALESCE(k.sort_name, k.name)), k.id
           LIMIT $5",
         credited_visibly("ARRAY['artist','featured']")
     );
@@ -1343,13 +1348,17 @@ pub async fn search_artists(pool: &PgPool, viewer: Viewer, q: &str, limit: i64) 
         .context("db: search artists")
 }
 
-/// Albums with a visible track whose title holds `q`.
+/// Albums with a visible track whose title holds `q`, or whose artist's name matches it;
+/// title matches first.
 pub async fn search_albums(pool: &PgPool, viewer: Viewer, q: &str, limit: i64) -> anyhow::Result<Vec<AlbumRow>> {
     let sql = format!(
         "SELECT {ALBUM_COLS} FROM albums a
-          WHERE a.family_id = $2 AND a.title ILIKE '%' || $4 || '%'
+          WHERE a.family_id = $2
+            AND (a.title ILIKE '%' || $4 || '%'
+                 OR a.id IN (SELECT c.item_id FROM contributors k JOIN credits c ON c.contributor_id = k.id AND c.item_kind = 'album' AND c.role = 'artist'
+                              WHERE k.family_id = $2 AND {NAME_MATCHES}))
             AND EXISTS (SELECT 1 FROM music_tracks t WHERE t.album_id = a.id AND {})
-          ORDER BY (a.title ILIKE $4 || '%') DESC, lower(a.title), a.id
+          ORDER BY (a.title ILIKE $4 || '%') DESC, (a.title ILIKE '%' || $4 || '%') DESC, lower(a.title), a.id
           LIMIT $5",
         music()
     );
@@ -1361,7 +1370,7 @@ pub async fn search_albums(pool: &PgPool, viewer: Viewer, q: &str, limit: i64) -
         .context("db: search albums")
 }
 
-/// Visible tracks whose title, album title or a credited name holds `q`;
+/// Visible tracks whose title or album title holds `q`, or a credited name matches it;
 /// title matches first.
 pub async fn search_tracks(pool: &PgPool, viewer: Viewer, q: &str, limit: i64) -> anyhow::Result<Vec<TrackRow>> {
     let sql = format!(
@@ -1372,7 +1381,7 @@ pub async fn search_tracks(pool: &PgPool, viewer: Viewer, q: &str, limit: i64) -
                          UNION SELECT x.id FROM albums a JOIN music_tracks x ON x.album_id = a.id
                                 WHERE a.family_id = $2 AND a.title ILIKE '%' || $4 || '%'
                          UNION SELECT c.item_id FROM contributors k JOIN credits c ON c.contributor_id = k.id AND c.item_kind = 'track'
-                                WHERE k.family_id = $2 AND k.name ILIKE '%' || $4 || '%')
+                                WHERE k.family_id = $2 AND {NAME_MATCHES})
             AND {}
           ORDER BY (t.title ILIKE $4 || '%') DESC, (t.title ILIKE '%' || $4 || '%') DESC, lower(t.title), t.id
           LIMIT $5",

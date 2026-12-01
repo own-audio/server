@@ -140,6 +140,11 @@ semver. Each release states the **API contract revision** it serves
 
 ### Fixed
 
+- `GET /api/v2/search` finds an artist's albums by the artist's name: "linkin park" listed the
+  artist and their songs, but no album unless its title had the words. Title matches come first.
+  One word of four letters or more also finds a name written with spaces ("linkinpark" finds
+  "Linkin Park"), with that artist's albums and songs. The iPhone, iPad and Android music apps
+  search this way and need no update (v2 revision 22).
 - Console: an artist's page shows the songs the artist list counts. It compared the name letter by
   letter, so "LINKIN PARK" left out songs tagged "Linkin Park" and those credited through their
   album. Songs go album by album, in order ("Track 2" before "Track 10").

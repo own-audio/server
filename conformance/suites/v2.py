@@ -1183,6 +1183,14 @@ def finding(ctx: Ctx, problem) -> None:
     ctx.check("…an artist by name, and the tracks credited to them",
               st == 200 and [k["name"] for k in by_band["artists"]] == [band] and {t["id"] for t in by_band["tracks"]} == {one, two, three}, str(by_band)[:200])
     st, by_album = req("GET", f"/api/v2/search?q={album}&types=albums")
+    ctx.check("…and their albums", [x["title"] for x in by_band["albums"]] == [album], str(by_band["albums"])[:200])
+    spaced = f"Two Words{sfx}"
+    ctx.upload_track(tok, f"Apart {sfx}", artist=spaced, album=f"Spaces {sfx}")
+    for typed in (spaced.upper(), spaced.lower().replace(" ", "")):
+        _st, met = req("GET", f"/api/v2/search?q={typed.replace(' ', '%20')}")
+        ctx.check(f"…in any case, with or without the space ({'without' if ' ' not in typed else 'with'})",
+                  [k["name"] for k in met["artists"]] == [spaced] and [x["title"] for x in met["albums"]] == [f"Spaces {sfx}"]
+                  and [t["title"] for t in met["tracks"]] == [f"Apart {sfx}"], str(met)[:200])
     ctx.check("…an album, and only what was asked for",
               st == 200 and [x["title"] for x in by_album["albums"]] == [album] and by_album["tracks"] == [] and by_album["artists"] == [], str(by_album)[:200])
     ctx.check("% is a letter, not a wildcard", one not in [t["id"] for t in req("GET", "/api/v2/search?q=%25&types=tracks&limit=100")[1]["tracks"]])

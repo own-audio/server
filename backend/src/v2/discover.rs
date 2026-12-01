@@ -60,6 +60,7 @@ pub struct SearchQuery {
 pub struct SearchAnswer {
     /// Contributors credited as artists.
     pub artists: Vec<Contributor>,
+    /// Whose title or artist matches.
     pub albums: Vec<Album>,
     /// Whose title, album or a credited name matches.
     pub tracks: Vec<Track>,
