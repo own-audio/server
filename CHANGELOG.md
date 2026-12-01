@@ -7,10 +7,6 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
-### Changed
-
-- i18n: the six new languages use the same words as the apps: Spanish "publicación" for a MusicBrainz release ("edición" is an edition), "Authentifizierungs-App", Slovak "V poradí"; Czech "Odhadovaná cena" for a quoted job ("Nabídnutá" said offer). GLOSSARY.md has a row for each term settled across the apps (queue, two-factor, identify run, release/edition, summary, logs, and more).
-
 ### Added
 
 - Organizer: with several songs selected, "Set for these songs" gives them all the album and
@@ -138,6 +134,10 @@ semver. Each release states the **API contract revision** it serves
   background job has not yet (half a second for a song); `409 no_fingerprint` now says why a
   file cannot be fingerprinted.
 
+### Changed
+
+- i18n: the six new languages use the same words as the apps: Spanish "publicación" for a MusicBrainz release ("edición" is an edition), "Authentifizierungs-App", Slovak "V poradí"; Czech "Odhadovaná cena" for a quoted job ("Nabídnutá" said offer). GLOSSARY.md has a row for each term settled across the apps (queue, two-factor, identify run, release/edition, summary, logs, and more).
+
 ### Fixed
 
 - `GET /api/v2/search` finds an artist's albums by the artist's name: "linkin park" listed the
@@ -171,7 +171,6 @@ semver. Each release states the **API contract revision** it serves
   "Bratříčku, zavírej vrátka! (live)" was a sure match to the studio album.
 - Identify: accepting a song on an edition ("21 (Deluxe Edition) (Bonus CD)") keeps its track
   and disc number with the album name. Track 4 of the bonus disc became track 13.
-
 - Accepting an identify proposal no longer replaces an album artist "Various Artists" with one
   performer's name.
 - Identify no longer proposes another song that only shares words with the file's title
@@ -184,6 +183,13 @@ semver. Each release states the **API contract revision** it serves
   30 s off), album, artist and, on the file's album, the track number decide among the source's
   candidates, and "ambiguous" means a runner-up within 2 %. On the 137-file test, untagged
   songs went from 36 right and 2 wrong fields to 41 and 1.
+
+### Security
+
+- The image builds FFmpeg 8.1.4 (was 8.1.3), a point release of fixes; its signature was checked
+  against FFmpeg's release key.
+- Console: React Router 7.18.7 (was 7.18.4; GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj, both in
+  its server rendering, which the console does not use).
 
 ## [1.0.9] - 2026-11-24
 

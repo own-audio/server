@@ -6,8 +6,8 @@
 # come from bumping the versions below (and the checksums with them) — see
 # CLAUDE.md §8. The stage depends on nothing else, so CI's layer cache keeps it
 # until one of these lines changes.
-ARG FFMPEG_VERSION=8.1.3
-ARG FFMPEG_SHA256=7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
+ARG FFMPEG_VERSION=8.1.4
+ARG FFMPEG_SHA256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 ARG CHROMAPRINT_VERSION=1.6.2
 # The tag archive, not the release asset: GitHub release downloads went 504 for hours (2026-11-08).
 ARG CHROMAPRINT_SHA256=7f92ea1141429b43f695a1ba56d5058132f89fae5f137ce705afc57734f6b5fa
