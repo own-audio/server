@@ -36,6 +36,15 @@ def musicbrainz(ctx, method, path, token, body=None, expect=(200, 201, 204)):
     raise MusicBrainzBusy(path)
 
 
+def changed_beyond_cover(ctx, track_id):
+    """Whether a song holds a change other than the cover an identify brought: undoing an
+    identify puts back what it wrote on the song and keeps the release's cover (db::music::
+    revert_identity), which then counts as a change in effect."""
+    live = [e for e in ctx.call("GET", f"/api/v2/edits?item_kind=track&item_id={track_id}&limit=50", ctx.admin_token).get("items", [])
+            if not e.get("undone_at") and e["source"] in ("identify", "run", "manual", "bulk")]
+    return any(set(e["after"]) - {"cover_object_id"} for e in live)
+
+
 def _items(x):
     return x if isinstance(x, list) else (x or {}).get("items", [])
 
@@ -301,7 +310,8 @@ def own_words(ctx, proposal, other):
         ctx.check("…the identify marked undone", bool(hist[1].get("undone_at")) and not hist[0].get("undone_at"),
                   str([(e["source"], e.get("undone_at")) for e in hist[:2]]))
         changed = {s["id"] for s in ctx.call("GET", "/api/v2/organize/tracks?edited=true&limit=500", ctx.admin_token)["items"]}
-        ctx.check("a song whose identify was undone is not changed in the organizer", tid not in changed)
+        ctx.check("a song whose identify was undone is not changed in the organizer, but for the release's cover",
+                  tid not in changed or not changed_beyond_cover(ctx, tid))
     return pick
 
 
@@ -336,7 +346,8 @@ def artist_follows_identity(ctx, tids, pick):
               and any(e["source"] == "revert" and e["before"].get("musicbrainz_artist_id") == mbid for e in hist),
               str([(e["source"], e["after"], bool(e.get("undone_at"))) for e in hist[:4]])[:300])
     changed = {s["id"] for s in ctx.call("GET", "/api/v2/organize/tracks?edited=true&limit=500", ctx.admin_token)["items"]}
-    ctx.check("neither song counts as changed after both undos", not ({first, second} & changed))
+    ctx.check("neither song counts as changed after both undos, but for the release's cover",
+              not any(changed_beyond_cover(ctx, s) for s in {first, second} & changed))
 
 
 def album_in_own_words(ctx, proposals):
