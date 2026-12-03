@@ -116,6 +116,20 @@ export function isCurrentTrack(trackId: string) {
   return t?.kind === "music" && t.trackId === trackId;
 }
 
+/** The song whose link is being asked for. Until it arrives the song is not
+ *  the player's yet, so a second tap would start it again, with another link. */
+let starting: string | null = null;
+
+async function startOnce(trackId: string, begin: () => Promise<void>) {
+  if (starting === trackId) return;
+  starting = trackId;
+  try {
+    await begin();
+  } finally {
+    if (starting === trackId) starting = null;
+  }
+}
+
 export async function playTracks(tracks: MusicTrack[], index = 0, source: QueueSource | null = null) {
   if (tracks.length === 0) return;
   const store = usePlayerStore.getState();
@@ -123,9 +137,11 @@ export async function playTracks(tracks: MusicTrack[], index = 0, source: QueueS
     store.setPlaying(!store.playing);
     return;
   }
-  const queue = await toQueue(tracks, index);
-  store.setChapters([]);
-  store.playQueue(queue, index, source);
+  await startOnce(tracks[index].id, async () => {
+    const queue = await toQueue(tracks, index);
+    store.setChapters([]);
+    store.playQueue(queue, index, source);
+  });
 }
 
 /** One song on its own, from a table that knows only its id — the organizer.
@@ -136,9 +152,11 @@ export async function playOne(trackId: string) {
     store.setPlaying(!store.playing);
     return;
   }
-  const track = await toPlayerTrack(await getTrack(trackId));
-  store.setChapters([]);
-  store.play(track);
+  await startOnce(trackId, async () => {
+    const track = await toPlayerTrack(await getTrack(trackId));
+    store.setChapters([]);
+    store.play(track);
+  });
 }
 
 /** Start a list at a given song and position — picking up where it was left. */

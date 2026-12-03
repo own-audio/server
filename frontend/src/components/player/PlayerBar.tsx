@@ -343,6 +343,8 @@ export default function PlayerBar({ canStop = true }: { canStop?: boolean } = {}
       if (track.resumePosition > 0) audio.currentTime = track.resumePosition;
       applyVolume(audio, volume, muted);
       audio.playbackRate = speed;
+      // Paused while it loaded: it stays paused.
+      if (!usePlayerStore.getState().playing) return;
       void audio.play().catch(() => {});
       beginSpan(audio.currentTime);
     };
@@ -513,8 +515,17 @@ export default function PlayerBar({ canStop = true }: { canStop?: boolean } = {}
     };
   }, [track, revive]);
 
+  // The element's events arrive after the call that caused them. Quick taps on
+  // Play queue pause, play, pause, and each late event, copied into the store,
+  // set off the opposite call, whose own late event did the same: the player
+  // flipped between playing and paused every few milliseconds and never
+  // stopped. An event the element has already moved past is not acted on.
   function handlePauseEvent() {
     const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      selfPausingRef.current = false;
+      return;
+    }
     // Not ours, and not the end of the song: something else took the audio.
     if (!selfPausingRef.current && audio && !audio.ended && audio.src) {
       interruptedAtRef.current = Date.now();
@@ -525,6 +536,7 @@ export default function PlayerBar({ canStop = true }: { canStop?: boolean } = {}
   }
 
   function handlePlayEvent() {
+    if (audioRef.current?.paused) return;
     interruptedAtRef.current = null;
     setPlaying(true);
     // iOS gave the music back by itself, or someone tapped Play: either way

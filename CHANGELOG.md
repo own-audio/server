@@ -14,7 +14,8 @@ Contract revision 30. API v2 revision 23.
 Identify music pairs the songs of an album with any track of the chosen release and says what
 looks wrong (another length, one track twice); another edition keeps only the songs it has. The
 organizer's artists, albums and folders follow the quick filter, and the proposals' columns can be
-resized. No migrations.
+resized. Quick taps on Play no longer set the console's player flipping between playing and
+paused. No migrations.
 
 ### Added
 
@@ -36,6 +37,10 @@ resized. No migrations.
 
 ### Fixed
 
+- Console player: two or three quick taps on Play set it flipping between playing and paused every
+  few milliseconds, for good. The element's late `play`/`pause` events each set off the opposite
+  call; an event the element has already moved past is now ignored, a song paused while it loads
+  stays paused, and a second tap while a song's link is being fetched no longer starts it again.
 - Identify music, finding the release of several songs: each song shows its number, title and
   length, and can be paired with any track of the chosen edition, not only the ones the search
   matched. A pair whose track is more than five seconds longer or shorter, or a track chosen for
