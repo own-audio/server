@@ -26,6 +26,10 @@ paused. No migrations.
 
 ### Changed
 
+- `DELETE /api/v2/tracks/{id}/identity` (undo an identify) puts back the song's cover too, when the
+  identify brought the release's cover and nobody has changed it since; it used to stay, and the
+  song kept counting as changed. A release's cover that arrives after the identify was undone is
+  no longer put on the song.
 - `GET /api/v2/organize/facets` takes the quick filters (`unidentified`, `no_cover`, `no_year`,
   `no_genre`, `edited`, `duplicates`) and then lists the folders, artists and albums of the songs
   they show, with those songs' counts; `counts` stay the whole library's. In the console's

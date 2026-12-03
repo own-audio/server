@@ -530,9 +530,7 @@ pub async fn revert_identity(pool: &PgPool, id: Uuid, user_id: Uuid, edit: &crat
     .await
     .context("db: restore track before identify")?;
     // The identify's changes to the song are undone, not merely overwritten: the
-    // history says so, and the organizer no longer counts the song as changed. A
-    // change in the same batch that this does not put back (the release's cover)
-    // stays as it is.
+    // history says so, and the organizer no longer counts the song as changed.
     sqlx::query(
         "UPDATE metadata_edits SET undone_at = now()
           WHERE item_kind = 'track' AND item_id = $1 AND undone_at IS NULL AND source IN ('identify', 'run')
@@ -543,6 +541,40 @@ pub async fn revert_identity(pool: &PgPool, id: Uuid, user_id: Uuid, edit: &crat
     .execute(&mut *tx)
     .await
     .context("db: identify edits undone")?;
+    // The release's cover an identify put on the song goes too, newest first, while the
+    // song still shows it: a cover set by hand since stays.
+    let covers: Vec<(Uuid, serde_json::Value, serde_json::Value)> = sqlx::query_as(
+        "SELECT id, before, after FROM metadata_edits
+          WHERE item_kind = 'track' AND item_id = $1 AND undone_at IS NULL AND source IN ('identify', 'run')
+            AND after ? 'cover_object_id'
+            AND NOT EXISTS (SELECT 1 FROM jsonb_object_keys(after) k WHERE k <> 'cover_object_id')
+          ORDER BY at DESC, id DESC",
+    )
+    .bind(id)
+    .fetch_all(&mut *tx)
+    .await
+    .context("db: identify's covers")?;
+    for (edit_id, before, after) in covers {
+        let put_back = sqlx::query(
+            "UPDATE music_tracks_all SET cover_object_id = ($2->>'cover_object_id')::uuid, updated_at = now()
+              WHERE id = $1 AND cover_object_id IS NOT DISTINCT FROM ($3->>'cover_object_id')::uuid",
+        )
+        .bind(id)
+        .bind(&before)
+        .bind(&after)
+        .execute(&mut *tx)
+        .await
+        .context("db: put the cover back")?
+        .rows_affected();
+        if put_back == 0 {
+            break;
+        }
+        sqlx::query("UPDATE metadata_edits SET undone_at = now() WHERE id = $1")
+            .bind(edit_id)
+            .execute(&mut *tx)
+            .await
+            .context("db: identify's cover undone")?;
+    }
     let restored_artist = before.get("musicbrainz_artist_id").and_then(serde_json::Value::as_str).map(str::trim);
     if let Some(mbid) = identified_artist.as_deref().filter(|m| restored_artist != Some(*m)) {
         crate::db::edits::release_track_artist(&mut tx, id, mbid).await?;

@@ -2169,6 +2169,19 @@ pub(crate) fn spawn_release_covers(state: AppState, family_id: Uuid, user_id: Uu
                 continue;
             }
             for song in &songs {
+                // Undone while the cover was on its way: the song is not that release's any more.
+                let still: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM music_tracks WHERE id = $1 AND musicbrainz_recording_id IS NOT NULL
+                       AND ($2::text IS NULL OR musicbrainz_release_id = $2))",
+                )
+                .bind(song.track_id)
+                .bind(song.release_id.as_deref())
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap_or(false);
+                if !still {
+                    continue;
+                }
                 if let Err(e) = db::music::update_track_cover(&mut *tx, song.track_id, user_id, media_id).await {
                     tracing::warn!(track_id = %song.track_id, "release cover: {e:#}");
                 }
