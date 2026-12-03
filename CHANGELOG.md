@@ -9,6 +9,11 @@ semver. Each release states the **API contract revision** it serves
 
 ### Changed
 
+- `GET /api/v2/organize/facets` takes the quick filters (`unidentified`, `no_cover`, `no_year`,
+  `no_genre`, `edited`, `duplicates`) and then lists the folders, artists and albums of the songs
+  they show, with those songs' counts; `counts` stay the whole library's. In the console's
+  *Identify music*, an artist whose songs are all identified leaves the list under Unidentified,
+  and the column filters offer only what the list can show (v2 revision 23).
 - Console, Identify music: the proposals have a header whose "Your song" and "Proposal" columns
   can be made wider or narrower by dragging (or with the arrow keys; a double-click restores
   them). The widths are remembered in the browser, and the page is wider.

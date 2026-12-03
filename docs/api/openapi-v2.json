@@ -13195,7 +13195,7 @@
       "name": "AGPL-3.0-or-later"
     },
     "title": "own.audio API v2",
-    "version": "2.22"
+    "version": "2.23"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -27756,7 +27756,58 @@
     },
     "/api/v2/organize/facets": {
       "get": {
+        "description": "What your songs can be narrowed to, with counts: folders, artists, albums\nand the quick filters. With a quick filter (`unidentified`, …) the folders,\nartists and albums are those of the songs it shows, so an artist whose songs\nare all identified is not listed under `unidentified`; `counts` are always\nthe whole library's.",
         "operationId": "organize_facets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unidentified",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "no_cover",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "no_year",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "no_genre",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "edited",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "duplicates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

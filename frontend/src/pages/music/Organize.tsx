@@ -4,7 +4,7 @@
 // and the history of every save with Undo — in Picard's spirit, except that
 // nothing is ever written to a file.
 import { useMemo, useState, type ReactNode } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AudioLines, Check, History, ImageUp, ListFilter, Loader2, Pause, Pencil, Play, Search, Undo2, X } from "lucide-react";
 import * as Popover from "@radix-ui/react-popover";
 import {
@@ -111,7 +111,10 @@ export default function OrganizePage() {
     onError: (e) => toast.error(errorText(e, t("music.organize.saveFailed"))),
   });
 
-  const facets = useQuery({ queryKey: ["organize-facets"], queryFn: getFacets });
+  // Folders, artists and albums of the songs the quick filter shows: an artist whose songs
+  // are all identified leaves the list under Unidentified.
+  const within = useMemo(() => Object.fromEntries(QUICK.filter((q) => filter[q]).map((q) => [q, true])), [filter]);
+  const facets = useQuery({ queryKey: ["organize-facets", within], queryFn: () => getFacets(within), placeholderData: keepPreviousData });
   const effective = useMemo(() => ({ ...filter, q: search.trim() || undefined }), [filter, search]);
   const songs = useInfiniteQuery({
     queryKey: ["organize", effective],

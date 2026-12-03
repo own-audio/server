@@ -249,32 +249,41 @@ pub struct Counts {
     pub duplicates: i64,
 }
 
-pub async fn facets(pool: &PgPool, user_id: Uuid) -> anyhow::Result<(Vec<FolderFacet>, Vec<ArtistFacet>, Vec<AlbumFacet>, Counts)> {
-    let folders = sqlx::query_as::<_, FolderFacet>(
-        "SELECT f.id, f.path, count(*) AS tracks
-           FROM music_tracks t JOIN media_objects mo ON mo.id = t.audio_object_id
+/// Folders, artists and albums of the songs `within`'s quick filters show (its other fields
+/// are not looked at), and the whole library's counts for each quick filter.
+pub async fn facets(pool: &PgPool, user_id: Uuid, within: &Filter) -> anyhow::Result<(Vec<FolderFacet>, Vec<ArtistFacet>, Vec<AlbumFacet>, Counts)> {
+    let quick = Filter {
+        unidentified: within.unidentified,
+        no_cover: within.no_cover,
+        no_year: within.no_year,
+        no_genre: within.no_genre,
+        edited: within.edited,
+        duplicates: within.duplicates,
+        ..Filter::default()
+    };
+    let from = "FROM music_tracks t JOIN media_objects mo ON mo.id = t.audio_object_id LEFT JOIN albums al ON al.id = t.album_id";
+    let folders = bind_filter!(sqlx::query_as::<_, FolderFacet>(&format!(
+        "WITH {DUPLICATES_CTE} SELECT f.id, f.path, count(*) AS tracks {from}
            LEFT JOIN library_folders f ON mo.object_key LIKE 'folder/%' AND f.id = split_part(mo.object_key, '/', 2)::uuid
-          WHERE t.user_id = $1
-          GROUP BY f.id, f.path ORDER BY f.path NULLS LAST",
-    )
-    .bind(user_id)
+          WHERE {} GROUP BY f.id, f.path ORDER BY f.path NULLS LAST",
+        *WHERE
+    )), user_id, &quick)
     .fetch_all(pool)
     .await
     .context("db: organize folders")?;
-    let artists = sqlx::query_as::<_, ArtistFacet>(
-        "SELECT t.album_artist_key AS key, count(*) AS tracks FROM music_tracks t
-          WHERE t.user_id = $1 GROUP BY t.album_artist_key ORDER BY lower(t.album_artist_key)",
-    )
-    .bind(user_id)
+    let artists = bind_filter!(sqlx::query_as::<_, ArtistFacet>(&format!(
+        "WITH {DUPLICATES_CTE} SELECT t.album_artist_key AS key, count(*) AS tracks {from}
+          WHERE {} GROUP BY t.album_artist_key ORDER BY lower(t.album_artist_key)",
+        *WHERE
+    )), user_id, &quick)
     .fetch_all(pool)
     .await
     .context("db: organize artists")?;
-    let albums = sqlx::query_as::<_, AlbumFacet>(
-        "SELECT al.id, al.title, al.artist_display AS artist, count(*) AS tracks
-           FROM music_tracks t JOIN albums al ON al.id = t.album_id
-          WHERE t.user_id = $1 GROUP BY al.id ORDER BY lower(al.artist_display), lower(al.title)",
-    )
-    .bind(user_id)
+    let albums = bind_filter!(sqlx::query_as::<_, AlbumFacet>(&format!(
+        "WITH {DUPLICATES_CTE} SELECT al.id, al.title, al.artist_display AS artist, count(*) AS tracks {from}
+          WHERE al.id IS NOT NULL AND {} GROUP BY al.id ORDER BY lower(al.artist_display), lower(al.title)",
+        *WHERE
+    )), user_id, &quick)
     .fetch_all(pool)
     .await
     .context("db: organize albums")?;

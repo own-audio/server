@@ -72,8 +72,12 @@ export interface Facets {
   counts: { all: number; unidentified: number; no_cover: number; no_year: number; no_genre: number; edited: number; duplicates: number };
 }
 
-export async function getFacets(): Promise<Facets> {
-  const { data } = await api.get<Facets>("/organize/facets", v2);
+/** The quick filters; folders, artists and albums are counted within those set (v2 revision 23). */
+export type QuickFilter = Pick<OrganizeFilter, "unidentified" | "no_cover" | "no_year" | "no_genre" | "edited" | "duplicates">;
+
+export async function getFacets(within: QuickFilter = {}): Promise<Facets> {
+  const params = Object.fromEntries(Object.entries(within).filter(([, v]) => v).map(([k]) => [k, "true"]));
+  const { data } = await api.get<Facets>("/organize/facets", { ...v2, params });
   return data;
 }
 

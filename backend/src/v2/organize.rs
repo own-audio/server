@@ -209,13 +209,44 @@ pub struct Facets {
     pub counts: FilterCounts,
 }
 
+/// The quick filter the folders, artists and albums are counted within (v2 revision 23).
+#[derive(Deserialize, IntoParams, Default)]
+#[into_params(parameter_in = Query)]
+pub struct FacetsQuery {
+    #[serde(default)]
+    pub unidentified: bool,
+    #[serde(default)]
+    pub no_cover: bool,
+    #[serde(default)]
+    pub no_year: bool,
+    #[serde(default)]
+    pub no_genre: bool,
+    #[serde(default)]
+    pub edited: bool,
+    #[serde(default)]
+    pub duplicates: bool,
+}
+
 /// What your songs can be narrowed to, with counts: folders, artists, albums
-/// and the quick filters.
+/// and the quick filters. With a quick filter (`unidentified`, …) the folders,
+/// artists and albums are those of the songs it shows, so an artist whose songs
+/// are all identified is not listed under `unidentified`; `counts` are always
+/// the whole library's.
 #[utoipa::path(get, path = "/organize/facets", tag = "organize", security(("bearer" = [])),
     extensions(("x-permission" = json!("user"))),
+    params(FacetsQuery),
     responses((status = 200, body = Facets)))]
-pub async fn facets(family: FamilyContext, State(state): State<AppState>) -> Result<Json<Facets>, Problem> {
-    let (folders, artists, albums, c) = db::organize::facets(state.db(), family.user_id).await?;
+pub async fn facets(family: FamilyContext, State(state): State<AppState>, Query(q): Query<FacetsQuery>) -> Result<Json<Facets>, Problem> {
+    let within = Filter {
+        unidentified: q.unidentified,
+        no_cover: q.no_cover,
+        no_year: q.no_year,
+        no_genre: q.no_genre,
+        edited: q.edited,
+        duplicates: q.duplicates,
+        ..Filter::default()
+    };
+    let (folders, artists, albums, c) = db::organize::facets(state.db(), family.user_id, &within).await?;
     Ok(Json(Facets {
         folders: folders.into_iter().map(|f| FolderFacet { id: f.id, path: f.path, tracks: f.tracks }).collect(),
         artists: artists.into_iter().map(|a| ArtistFacet { name: a.key, tracks: a.tracks }).collect(),

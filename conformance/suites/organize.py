@@ -8,6 +8,8 @@ Runs on the fixture library (tools/make_library_fixtures.sh), whose songs the
 admin owns; it leaves them as it found them.
 """
 
+import json
+
 NAME = "organize"
 
 
@@ -24,6 +26,15 @@ def run(ctx):
     ctx.check("facets count the songs and the quick filters",
               counts.get("all", 0) >= 3 and all(k in counts for k in ("unidentified", "no_cover", "no_year", "no_genre", "edited", "duplicates")),
               str(counts))
+    v2 = next((a for a in json.loads(ctx.request("GET", "/.well-known/own-audio")[2]).get("api", []) if a.get("version") == 2), {})
+    if v2.get("revision", 0) >= 23:
+        within = ctx.call("GET", "/api/v2/organize/facets?unidentified=true", ctx.admin_token)
+        everyone = {a["name"]: a["tracks"] for a in facets.get("artists", [])}
+        ctx.check("under a quick filter the artists are those of the songs it shows",
+                  sum(a["tracks"] for a in within.get("artists", [])) == counts.get("unidentified")
+                  and all(0 < a["tracks"] <= everyone.get(a["name"], 0) for a in within.get("artists", []))
+                  and sum(f["tracks"] for f in within.get("folders", [])) == counts.get("unidentified"),
+                  str(within.get("artists"))[:200])
     twice = ctx.call("GET", "/api/v2/organize/tracks?duplicates=true&limit=500", ctx.admin_token)
     ctx.check("the duplicates filter lists as many songs as its count says",
               twice.get("total") == counts.get("duplicates") and len(twice.get("items", [])) == twice.get("total"),
