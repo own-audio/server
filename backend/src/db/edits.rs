@@ -406,6 +406,12 @@ pub async fn undo(pool: &PgPool, edits: &[EditRow], by: Uuid) -> anyhow::Result<
             .context("db: mark edit undone")?;
         items.insert((e.item_kind.clone(), e.item_id));
     }
+    // A song's undo can take back its artist's id through an edit of this batch the loop
+    // had already passed (an identify writes them all at one `now()`, so their order is
+    // the ids'): put back all the same, and counted.
+    for e in edits.iter().filter(|e| released.contains(&e.id)) {
+        items.insert((e.item_kind.clone(), e.item_id));
+    }
     tx.commit().await.context("db: commit undo")?;
     Ok(UndoOutcome::Undone { items: items.len(), batch_id: edit.batch_id })
 }

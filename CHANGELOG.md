@@ -37,6 +37,9 @@ paused. No migrations.
 
 ### Fixed
 
+- `POST /api/v2/edits/batches/{id}/undo` counts in `items` an artist whose MusicBrainz id the undo
+  of a song took back through an edit it had already gone past; it said one item fewer than it put
+  back about half the time.
 - Console player: two or three quick taps on Play set it flipping between playing and paused every
   few milliseconds, for good. The element's late `play`/`pause` events each set off the opposite
   call; an event the element has already moved past is now ignored, a song paused while it loads
