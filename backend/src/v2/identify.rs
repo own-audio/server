@@ -961,6 +961,22 @@ pub async fn recording_releases(_family: FamilyContext, State(state): State<AppS
     Ok(Json(RecordingReleases { items: source(&state)?.recording_releases(&id).await? }))
 }
 
+/// Every track of a MusicBrainz release, disc by disc, to pair songs with tracks
+/// by hand when finding the release left some out or paired them wrong
+/// (revision 23). `404 not_found` for a release the source does not know, and
+/// from a metadata service older than 2026-12-03.
+#[utoipa::path(get, path = "/identify/releases/{release}/tracks", tag = "identify", security(("bearer" = [])),
+    extensions(("x-permission" = json!("member"))),
+    params(("release" = String, Path, description = "A MusicBrainz release id or link")),
+    responses((status = 200, body = crate::metadata::ReleaseTracks), (status = 400, body = crate::v2::problem::ProblemBody),
+        (status = 404, body = crate::v2::problem::ProblemBody)))]
+pub async fn release_tracks(_family: FamilyContext, State(state): State<AppState>, Path(release): Path<String>) -> Result<Json<crate::metadata::ReleaseTracks>, Problem> {
+    let id = matching::mbid(&release, "release").ok_or_else(|| {
+        Problem::bad_request("invalid_release", "a MusicBrainz release id or link").field("/release", "invalid", "a MusicBrainz release id")
+    })?;
+    source(&state)?.release_tracks(&id).await?.map(Json).ok_or_else(Problem::not_found)
+}
+
 #[derive(Deserialize, ToSchema)]
 pub struct TrackIdentity {
     #[serde(flatten)]

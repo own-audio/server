@@ -11089,26 +11089,45 @@
       },
       "ReleaseTrack": {
         "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "disc": {
-            "description": "Its disc on the release.",
             "format": "int32",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "format": "int64",
+            "minimum": 0,
             "type": [
               "integer",
               "null"
             ]
           },
-          "id": {
-            "format": "uuid",
+          "mb_recording_id": {
             "type": "string"
           },
-          "recording": {
-            "description": "The recording this song is on the release (`tracks[].mb_recording_id`).",
+          "number": {
+            "description": "As printed on the release: \"A1\", \"3\".",
+            "type": "string"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "recording"
+          "disc",
+          "position",
+          "number",
+          "title",
+          "mb_recording_id"
         ],
         "type": "object"
       },
@@ -11148,6 +11167,39 @@
           "title",
           "disc",
           "position"
+        ],
+        "type": "object"
+      },
+      "ReleaseTracks": {
+        "description": "A release with every track on it, disc by disc: to pair files with tracks by\nhand when an album identify left some out or paired them wrong (revision 23).",
+        "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mb_release_group_id": {
+            "type": "string"
+          },
+          "mb_release_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseTrack"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mb_release_id",
+          "mb_release_group_id",
+          "title",
+          "tracks"
         ],
         "type": "object"
       },
@@ -22658,6 +22710,86 @@
           }
         ],
         "summary": "Every release a MusicBrainz recording is on, with what tells the editions apart (disambiguation, country, date, formats, barcode) and where on each the recording sits, to choose the edition by hand (revision 22)",
+        "tags": [
+          "identify"
+        ],
+        "x-permission": "member",
+        "x-scope": "library:read"
+      }
+    },
+    "/api/v2/identify/releases/{release}/tracks": {
+      "get": {
+        "description": "Every track of a MusicBrainz release, disc by disc, to pair songs with tracks\nby hand when finding the release left some out or paired them wrong\n(revision 23). `404 not_found` for a release the source does not know, and\nfrom a metadata service older than 2026-12-03.",
+        "operationId": "identify_release_tracks",
+        "parameters": [
+          {
+            "description": "A MusicBrainz release id or link",
+            "in": "path",
+            "name": "release",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseTracks"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "description": "Missing, invalid or revoked access token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "description": "Rate limited; see `Retry-After`"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every track of a MusicBrainz release, disc by disc, to pair songs with tracks by hand when finding the release left some out or paired them wrong (revision 23)",
         "tags": [
           "identify"
         ],

@@ -7,6 +7,13 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/v2/identify/releases/{release}/tracks`: every track of a MusicBrainz release, disc by
+  disc, with its number, title, artist, recording and length (`404` for one the source does not
+  know, and from a music-metadata service older than 2026-12-03, which needs
+  `GET /v1/releases/{mbid}`) (v2 revision 23).
+
 ### Changed
 
 - `GET /api/v2/organize/facets` takes the quick filters (`unidentified`, `no_cover`, `no_year`,
@@ -17,6 +24,15 @@ semver. Each release states the **API contract revision** it serves
 - Console, Identify music: the proposals have a header whose "Your song" and "Proposal" columns
   can be made wider or narrower by dragging (or with the arrow keys; a double-click restores
   them). The widths are remembered in the browser, and the page is wider.
+
+### Fixed
+
+- Identify music, finding the release of several songs: each song shows its number, title and
+  length, and can be paired with any track of the chosen edition, not only the ones the search
+  matched. A pair whose track is more than five seconds longer or shorter, or a track chosen for
+  two songs, is pointed out; the tracks left without a song are listed. Choosing another edition
+  keeps a song only where that edition has its recording or its title, so songs that are not on
+  it are no longer applied with it.
 
 ## [1.0.10] - 2026-12-01
 

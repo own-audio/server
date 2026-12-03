@@ -78,6 +78,15 @@ impl<'a> Identify<'a> {
         }
     }
 
+    /// Every track of a release; `None` for an unknown release, and from a metadata
+    /// service older than 2026-12-03.
+    pub async fn release_tracks(&self, mb_release_id: &str) -> anyhow::Result<Option<ReleaseTracks>> {
+        match self {
+            Self::Mirror(m) => m.release_tracks(mb_release_id).await,
+            Self::Public(p) => p.release_tracks(mb_release_id).await,
+        }
+    }
+
     /// [`Self::recording`], its release chosen with the edition preferences.
     pub async fn recording_preferring(&self, mb_recording_id: &str, mb_release_id: Option<&str>, prefer: &Prefer) -> anyhow::Result<RecordingDetail> {
         match self {
@@ -148,6 +157,29 @@ pub struct RecordingRelease {
     pub track_count: i32,
     pub duration_ms: Option<u64>,
     pub cover_art_url: Option<String>,
+}
+
+/// A release with every track on it, disc by disc: to pair files with tracks by
+/// hand when an album identify left some out or paired them wrong (revision 23).
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct ReleaseTracks {
+    pub mb_release_id: String,
+    pub mb_release_group_id: String,
+    pub title: String,
+    pub artist: Option<String>,
+    pub tracks: Vec<ReleaseTrack>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct ReleaseTrack {
+    pub disc: i32,
+    pub position: i32,
+    /// As printed on the release: "A1", "3".
+    pub number: String,
+    pub title: String,
+    pub artist: Option<String>,
+    pub mb_recording_id: String,
+    pub duration_ms: Option<u64>,
 }
 
 /// Which edition stands for a recording or an album when several fit equally:

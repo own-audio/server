@@ -1232,10 +1232,12 @@ export interface MessageParams {
   "music.organize.mb.fetchCover": undefined;
   "music.organize.mb.findHint": undefined;
   "music.organize.mb.findRelease": undefined;
+  "music.organize.mb.freeTracks": { "list": string | number };
   "music.organize.mb.genericTitle": { "title": string | number };
   "music.organize.mb.genericTitleNoSound": { "title": string | number };
   "music.organize.mb.identified": undefined;
   "music.organize.mb.lengthAuto": { "length": string | number };
+  "music.organize.mb.lengthDiff": { "diff": string | number; "longer": string };
   "music.organize.mb.lengthKept": undefined;
   "music.organize.mb.lengthKeptShort": undefined;
   "music.organize.mb.libraryOnly": undefined;
@@ -1250,12 +1252,14 @@ export interface MessageParams {
   "music.organize.mb.now": undefined;
   "music.organize.mb.openMb": undefined;
   "music.organize.mb.ownWords": undefined;
+  "music.organize.mb.pairSummary": { "paired": string | number; "songs": string | number; "tracks": number };
   "music.organize.mb.percent": { "percent": string | number };
   "music.organize.mb.percentHint": undefined;
   "music.organize.mb.pick": undefined;
   "music.organize.mb.position": { "disc": string | number; "track": string | number };
   "music.organize.mb.releases": { "count": number };
   "music.organize.mb.releasesHint": undefined;
+  "music.organize.mb.sameTrack": undefined;
   "music.organize.mb.search": undefined;
   "music.organize.mb.setForAll": undefined;
   "music.organize.mb.showAll": { "count": number };

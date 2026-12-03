@@ -214,6 +214,29 @@ export async function recordingReleases(recording: string): Promise<RecordingRel
   return data.items;
 }
 
+/** Every track of a release, disc by disc (v2 revision 23). `null` when the server's
+ *  source cannot list them (an older metadata service, an unknown release). */
+export interface ReleaseTrack {
+  disc: number;
+  position: number;
+  number: string;
+  title: string;
+  artist?: string | null;
+  mb_recording_id: string;
+  duration_ms?: number | null;
+}
+
+export async function releaseTracks(release: string): Promise<ReleaseTrack[] | null> {
+  try {
+    const { data } = await api.get<{ tracks: ReleaseTrack[] }>(`/identify/releases/${release}/tracks`, v2);
+    return data.tracks;
+  } catch (e) {
+    const status = (e as { response?: { status?: number } }).response?.status;
+    if (status === 404) return null;
+    throw e;
+  }
+}
+
 export async function identifyTrack(trackId: string, recording: string, release?: string | null): Promise<void> {
   await api.put(`/tracks/${trackId}/identity`, { recording, release: release ?? null }, v2);
 }

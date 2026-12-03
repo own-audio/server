@@ -15,7 +15,7 @@
 //! ranking) is the mirror service's, so both editions pick the same album
 //! from the same tracks.
 
-use super::{AlbumCandidate, AlbumTrackMatch, MetadataCandidate, RecordingDetail, mirror::AlbumTrackQuery};
+use super::{AlbumCandidate, AlbumTrackMatch, MetadataCandidate, RecordingDetail, ReleaseTrack, ReleaseTracks, mirror::AlbumTrackQuery};
 use crate::app::config::MusicBrainzConfig;
 use anyhow::{Context, bail};
 use serde::Deserialize;
@@ -237,6 +237,37 @@ impl MusicBrainz {
     /// One recording by MBID, with the album, track number and album artist
     /// taken from `mb_release_id` when given, else from its most album-like
     /// official release.
+    /// Every track of a release; `None` when musicbrainz.org does not know it.
+    pub async fn release_tracks(&self, mb_release_id: &str) -> anyhow::Result<Option<ReleaseTracks>> {
+        let release = match self.release(mb_release_id).await {
+            Ok(r) => r,
+            Err(e) if format!("{e:#}").contains("404") => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        Ok(Some(ReleaseTracks {
+            mb_release_group_id: release.release_group.as_ref().map(|g| g.id.clone()).unwrap_or_default(),
+            artist: credit_name(&release.artist_credit),
+            tracks: release
+                .media
+                .iter()
+                .flat_map(|m| m.tracks.iter().map(move |t| (m.position, t)))
+                .filter_map(|(disc, t)| {
+                    Some(ReleaseTrack {
+                        disc,
+                        position: t.position,
+                        number: t.number.clone(),
+                        title: t.title.clone(),
+                        artist: credit_name(&t.artist_credit).or_else(|| credit_name(&release.artist_credit)),
+                        mb_recording_id: t.recording.as_ref()?.id.clone(),
+                        duration_ms: t.length.filter(|l| *l > 0).map(|l| l as u64),
+                    })
+                })
+                .collect(),
+            mb_release_id: release.id,
+            title: release.title,
+        }))
+    }
+
     pub async fn recording(&self, mb_recording_id: &str, mb_release_id: Option<&str>) -> anyhow::Result<RecordingDetail> {
         let recording: Recording = self
             .get(&format!("recording/{mb_recording_id}"), &[("inc", "artist-credits+releases+release-groups+genres+tags")])
@@ -561,6 +592,8 @@ struct Medium {
 struct Track {
     #[serde(default)]
     number: String,
+    #[serde(rename = "artist-credit", default)]
+    artist_credit: Vec<Credit>,
     #[serde(default)]
     position: i32,
     title: String,

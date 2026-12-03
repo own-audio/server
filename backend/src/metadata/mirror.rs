@@ -21,7 +21,7 @@
 use anyhow::{Context, bail};
 use serde::Serialize;
 
-use super::{AlbumCandidate, MetadataCandidate, PodcastCatalogEntry, PodcastCategoryCount, Prefer, RecordingDetail, RecordingRelease};
+use super::{AlbumCandidate, MetadataCandidate, PodcastCatalogEntry, PodcastCategoryCount, Prefer, RecordingDetail, RecordingRelease, ReleaseTracks};
 use crate::app::config::MetadataConfig;
 
 /// Local calls are single-digit milliseconds; this only exists so a hung
@@ -211,6 +211,24 @@ impl<'a> MetadataMirror<'a> {
             bail!("metadata recording releases failed: HTTP {}", response.status());
         }
         response.json().await.context("failed to parse the metadata service's releases")
+    }
+
+    /// Every track of a release (music-metadata from 2026-12-03; an older one answers 404 too).
+    pub async fn release_tracks(&self, mb_release_id: &str) -> anyhow::Result<Option<ReleaseTracks>> {
+        let response = self
+            .client()?
+            .get(self.url(&format!("v1/releases/{mb_release_id}")))
+            .bearer_auth(&self.config.api_key)
+            .send()
+            .await
+            .context("could not reach the music metadata service")?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            bail!("metadata release tracks failed: HTTP {}", response.status());
+        }
+        response.json().await.map(Some).context("failed to parse the metadata service's release")
     }
 
     /// [`Self::recording`], its release chosen with the edition preferences.

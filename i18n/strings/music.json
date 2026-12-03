@@ -5394,6 +5394,52 @@
     "it": "Lascia com’è",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.organize.mb.pairSummary": {
+    "en": "{paired} of {songs} songs paired · the release has {tracks, plural, one {# track} other {# tracks}}",
+    "cs": "Spárováno {paired} z {songs} skladeb · vydání má {tracks, plural, one {# stopu} few {# stopy} other {# stop}}",
+    "sk": "Spárovaných {paired} z {songs} skladieb · vydanie má {tracks, plural, one {# stopu} few {# stopy} other {# stôp}}",
+    "hu": "{songs} dalból {paired} párosítva · a kiadáson {tracks} szám van",
+    "de": "{paired} von {songs} Titeln zugeordnet · die Veröffentlichung hat {tracks, plural, one {# Track} other {# Tracks}}",
+    "fr": "{paired} morceaux sur {songs} associés · la parution a {tracks, plural, one {# piste} many {# pistes} other {# pistes}}",
+    "es": "{paired} de {songs} canciones emparejadas · la edición tiene {tracks, plural, one {# pista} many {# pistas} other {# pistas}}",
+    "it": "{paired} brani su {songs} abbinati · l’uscita ha {tracks, plural, one {# traccia} many {# tracce} other {# tracce}}",
+    "note": "Above the list that pairs the selected songs with the tracks of the chosen release.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.lengthDiff": {
+    "en": "The track is {diff} {longer, select, yes {longer} other {shorter}}",
+    "cs": "Stopa je o {diff} {longer, select, yes {delší} other {kratší}}",
+    "sk": "Stopa je o {diff} {longer, select, yes {dlhšia} other {kratšia}}",
+    "hu": "A szám {diff} értékkel {longer, select, yes {hosszabb} other {rövidebb}}",
+    "de": "Der Track ist {diff} {longer, select, yes {länger} other {kürzer}}",
+    "fr": "La piste est plus {longer, select, yes {longue} other {courte}} de {diff}",
+    "es": "La pista es {diff} más {longer, select, yes {larga} other {corta}}",
+    "it": "La traccia è più {longer, select, yes {lunga} other {corta}} di {diff}",
+    "note": "Under a pair whose release track differs in length from the song's file: probably the wrong track.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.sameTrack": {
+    "en": "Another song has this track too",
+    "cs": "Tuhle stopu má vybranou i jiná skladba",
+    "sk": "Túto stopu má vybranú aj iná skladba",
+    "hu": "Ezt a számot egy másik dal is kapta",
+    "de": "Ein anderer Titel hat diesen Track auch",
+    "fr": "Un autre morceau a aussi cette piste",
+    "es": "Otra canción tiene también esta pista",
+    "it": "Anche un altro brano ha questa traccia",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.organize.mb.freeTracks": {
+    "en": "Tracks with no song: {list}",
+    "cs": "Stopy bez skladby: {list}",
+    "sk": "Stopy bez skladby: {list}",
+    "hu": "Dal nélküli számok: {list}",
+    "de": "Tracks ohne Titel: {list}",
+    "fr": "Pistes sans morceau : {list}",
+    "es": "Pistas sin canción: {list}",
+    "it": "Tracce senza brano: {list}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.organize.mb.fetchCover": {
     "en": "Fetch the cover",
     "cs": "Stáhnout obálku",

@@ -21,6 +21,7 @@ import {
   saveTracks,
   searchRecordings,
   searchReleases,
+  releaseTracks,
   undoBatch,
   uploadCover,
   type Contributor,
@@ -28,6 +29,7 @@ import {
   type Facets,
   type OrganizeFilter,
   type OrganizeTrack,
+  type ReleaseTrack,
   type RecordingCandidate,
   type RecordingRelease,
   recordingReleases,
@@ -1151,16 +1153,32 @@ function ManySongs({ songs, onApplied }: { songs: OrganizeTrack[]; onApplied: ()
   );
 }
 
-/** Which song is which track of the release; a pair can be changed or skipped
- *  before applying. */
+/** A track a song is paired with. Kept by recording, so choosing another edition
+ *  keeps the pair where that edition has the same recording, or the same title. */
+type Picked = { mb_recording_id: string; title: string; disc: number; position: number };
+
+const normTitle = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const trackKey = (o: { disc: number; position: number }) => `${o.disc}:${o.position}`;
+
+/** Where `picked` is in `list`: the same recording, else the same title, else nowhere. */
+function resolvePick<T extends Picked>(picked: Picked | null | undefined, list: T[]): T | undefined {
+  if (!picked) return undefined;
+  return list.find((o) => o.mb_recording_id === picked.mb_recording_id && o.disc === picked.disc && o.position === picked.position)
+    ?? list.find((o) => o.mb_recording_id === picked.mb_recording_id)
+    ?? list.find((o) => normTitle(o.title) === normTitle(picked.title));
+}
+
+/** Which song is which track of the release: every track of the chosen edition
+ *  can be picked, a pair can be changed or skipped, and what looks wrong (another
+ *  length, one track twice) is said before applying. */
 function ReleasePairs({ release, songs, onApplied }: { release: ReleaseCandidate; songs: OrganizeTrack[]; onApplied: () => void }) {
   const { t } = useT();
-  const [pairs, setPairs] = useState<Record<string, string>>(() =>
-    Object.fromEntries(release.tracks.map((m) => [m.track_id, `${m.disc}:${m.position}:${m.mb_recording_id}`])),
+  // `null` is skipped on purpose; absent is "not paired".
+  const [picks, setPicks] = useState<Record<string, Picked | null>>(() =>
+    Object.fromEntries(release.tracks.map((m) => [m.track_id, { mb_recording_id: m.mb_recording_id, title: m.title, disc: m.disc, position: m.position }])),
   );
   const [cover, setCover] = useState(true);
   const [genre, setGenre] = useState(false);
-  const options = release.tracks.slice().sort((a, b) => a.disc - b.disc || a.position - b.position);
   // The album's editions (country, format, year): the releases of its group that one
   // of the matched recordings is on.
   const [edition, setEdition] = useState(release.mb_release_id);
@@ -1174,18 +1192,40 @@ function ReleasePairs({ release, songs, onApplied }: { release: ReleaseCandidate
     return [...seen.values()].sort((a, b) => rank(a) - rank(b) || (a.date ?? "9").localeCompare(b.date ?? "9"));
   }, [onIt.data, release]);
   const shownEditions = allEditions || editions.length <= 5 ? editions : [...editions.slice(0, 5), ...editions.slice(5).filter((r) => r.mb_release_id === edition)];
+  // Every track of the chosen edition; a server or metadata service without them
+  // offers only the tracks the search matched, as before.
+  const tracklist = useQuery({ queryKey: ["release-tracks", edition], queryFn: () => releaseTracks(edition), staleTime: 300_000 });
+  const full: ReleaseTrack[] | null = tracklist.data ?? null;
+  const options: (Picked & { number?: string; duration_ms?: number | null })[] = useMemo(() => {
+    if (full) return full;
+    return release.tracks
+      .map((m) => ({ mb_recording_id: m.mb_recording_id, title: m.title, disc: m.disc, position: m.position, duration_ms: m.duration_ms }))
+      .filter((o, i, all) => all.findIndex((x) => trackKey(x) === trackKey(o)) === i)
+      .sort((a, b) => a.disc - b.disc || a.position - b.position);
+  }, [full, release.tracks]);
+  const manyDiscs = new Set(options.map((o) => o.disc)).size > 1;
+  const label = (o: { disc: number; position: number; number?: string }) =>
+    `${manyDiscs ? `${o.disc}-` : ""}${o.number || String(o.position).padStart(2, "0")}`;
+  const ordered = useMemo(
+    () => songs.slice().sort((a, b) => (a.disc_number ?? 1) - (b.disc_number ?? 1) || (a.track_number ?? 999) - (b.track_number ?? 999) || a.title.localeCompare(b.title)),
+    [songs],
+  );
+  const resolved = Object.fromEntries(ordered.map((s) => [s.id, resolvePick(picks[s.id], options)]));
+  const used = new Map<string, number>();
+  for (const o of Object.values(resolved)) if (o) used.set(trackKey(o), (used.get(trackKey(o)) ?? 0) + 1);
+  const free = options.filter((o) => !used.has(trackKey(o)));
+  const count = Object.values(resolved).filter(Boolean).length;
   const apply = useMutation({
     mutationFn: () => applyRelease({
       release: edition,
       fetch_cover: cover,
       use_genre: genre,
-      tracks: Object.entries(pairs)
-        .filter(([, v]) => v)
-        .map(([id, v]) => {
-          const [disc, , recording] = v.split(":");
-          // Another edition can split its discs differently: the server then numbers from it.
-          return { id, recording, disc: edition === release.mb_release_id ? Number(disc) || null : null };
-        }),
+      tracks: ordered.flatMap((s) => {
+        const o = resolved[s.id];
+        // Without the edition's own track list the disc is the matched release's,
+        // which another edition may split differently: the server then numbers it.
+        return o ? [{ id: s.id, recording: o.mb_recording_id, disc: full || edition === release.mb_release_id ? o.disc : null }] : [];
+      }),
     }),
     onSuccess: (s) => {
       toast.withAction(t("music.organize.mb.applied", { count: s.updated }), {
@@ -1196,7 +1236,6 @@ function ReleasePairs({ release, songs, onApplied }: { release: ReleaseCandidate
     },
     onError: (e) => toast.error(errorText(e, t("music.organize.mb.failed"))),
   });
-  const count = Object.values(pairs).filter(Boolean).length;
   return (
     <div className="space-y-2 rounded-card border border-border p-2">
       {editions.length > 1 && (
@@ -1229,33 +1268,55 @@ function ReleasePairs({ release, songs, onApplied }: { release: ReleaseCandidate
           )}
         </div>
       )}
-      <ul className="space-y-1">
-        {songs.map((s) => {
-          const v = pairs[s.id] ?? "";
-          const m = options.find((o) => `${o.disc}:${o.position}:${o.mb_recording_id}` === v);
+      <p className="flex items-center gap-2 text-xs text-muted">
+        {tracklist.isLoading && <Loader2 className="h-3 w-3 animate-spin" />}
+        {t("music.organize.mb.pairSummary", { paired: count, songs: songs.length, tracks: full ? full.length : release.track_count })}
+      </p>
+      <ul className="divide-y divide-border">
+        {ordered.map((s) => {
+          const o = resolved[s.id];
+          const songMs = (s.duration_secs ?? 0) * 1000;
+          const diff = o?.duration_ms && songMs ? o.duration_ms - songMs : 0;
+          const twice = !!o && (used.get(trackKey(o)) ?? 0) > 1;
           return (
-            <li key={s.id} className="text-xs">
-              <span className="block truncate text-muted">{s.path}</span>
+            <li key={s.id} className="space-y-0.5 py-1.5 text-xs">
+              <div className="flex items-baseline gap-2" title={s.path}>
+                <span className="w-7 shrink-0 tabular-nums text-muted">{s.track_number ?? "–"}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{s.title}</span>
+                <span className="shrink-0 tabular-nums text-muted">{clock(s.duration_secs)}</span>
+              </div>
               <select
-                className="mt-0.5 w-full rounded border border-border bg-card px-1 py-1"
-                value={v}
+                className={cn("w-full rounded border bg-card px-1 py-1", o ? "border-border" : "border-dashed border-border text-muted", (twice || Math.abs(diff) > 5000) && "border-warning")}
+                value={o ? trackKey(o) : ""}
                 aria-label={s.title}
-                onChange={(e) => setPairs((p) => ({ ...p, [s.id]: e.target.value }))}
+                onChange={(e) => {
+                  const next = options.find((x) => trackKey(x) === e.target.value);
+                  setPicks((p) => ({ ...p, [s.id]: next ? { mb_recording_id: next.mb_recording_id, title: next.title, disc: next.disc, position: next.position } : null }));
+                }}
               >
                 <option value="">{t("music.organize.mb.skip")}</option>
-                {options.map((o) => (
-                  <option key={`${o.disc}:${o.position}`} value={`${o.disc}:${o.position}:${o.mb_recording_id}`}>
-                    {`${o.disc}-${String(o.position).padStart(2, "0")} ${o.title}`}
+                {options.map((x) => (
+                  <option key={trackKey(x)} value={trackKey(x)}>
+                    {`${label(x)}  ${x.title}${x.duration_ms ? `  (${clock(x.duration_ms / 1000)})` : ""}${used.has(trackKey(x)) && trackKey(x) !== (o && trackKey(o)) ? "  ✓" : ""}`}
                   </option>
                 ))}
               </select>
-              {m && m.title.toLowerCase() !== s.title.toLowerCase() && (
-                <span className="block truncate"><span className="text-muted line-through">{s.title}</span> → <span className="text-success-text">{m.title}</span></span>
+              {o && normTitle(o.title) !== normTitle(s.title) && (
+                <span className="block truncate"><span className="text-muted line-through">{s.title}</span> → <span className="text-success-text">{o.title}</span></span>
               )}
+              {Math.abs(diff) > 5000 && (
+                <span className="block text-warning">{t("music.organize.mb.lengthDiff", { diff: clock(Math.abs(diff) / 1000), longer: diff > 0 ? "yes" : "no" })}</span>
+              )}
+              {twice && <span className="block text-warning">{t("music.organize.mb.sameTrack")}</span>}
             </li>
           );
         })}
       </ul>
+      {full && free.length > 0 && (
+        <p className="text-xs text-muted">
+          {t("music.organize.mb.freeTracks", { list: free.slice(0, 12).map((o) => `${label(o)} ${o.title}`).join(", ") + (free.length > 12 ? ", …" : "") })}
+        </p>
+      )}
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} />{t("music.organize.mb.fetchCover")}</label>
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={genre} onChange={(e) => setGenre(e.target.checked)} />{t("music.organize.mb.useGenre")}</label>
       <Button size="sm" icon={<Check className="h-4 w-4" />} loading={apply.isPending} disabled={count === 0} onClick={() => apply.mutate()}>
