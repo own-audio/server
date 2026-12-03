@@ -3780,6 +3780,30 @@
     "it": "Nessun risultato",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "music.identifyRuns.column.song": {
+    "en": "Your song",
+    "cs": "Tvoje skladba",
+    "sk": "Tvoja skladba",
+    "hu": "A dalod",
+    "de": "Dein Titel",
+    "fr": "Ton morceau",
+    "es": "Tu canción",
+    "it": "Il tuo brano",
+    "note": "Header of the column with the song as the library has it now.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "music.identifyRuns.column.proposal": {
+    "en": "Proposal",
+    "cs": "Návrh",
+    "sk": "Návrh",
+    "hu": "Javaslat",
+    "de": "Vorschlag",
+    "fr": "Proposition",
+    "es": "Propuesta",
+    "it": "Proposta",
+    "note": "Header of the column with what identify found for the song.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "music.identifyRuns.keepAlbum": {
     "en": "Keep it on “{album}”",
     "cs": "Ponechat v albu „{album}“",

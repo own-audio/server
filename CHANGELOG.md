@@ -7,6 +7,12 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+### Changed
+
+- Console, Identify music: the proposals have a header whose "Your song" and "Proposal" columns
+  can be made wider or narrower by dragging (or with the arrow keys; a double-click restores
+  them). The widths are remembered in the browser, and the page is wider.
+
 ## [1.0.10] - 2026-12-01
 
 Contract revision 30. API v2 revision 22.

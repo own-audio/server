@@ -1034,6 +1034,8 @@
   "music.identifyRuns.actionFailed": "Das hat nicht geklappt",
   "music.identifyRuns.albumSearchHint": "Korrigiere Album oder Künstler, wenn die Tags sie falsch angeben.",
   "music.identifyRuns.chosen": "Verwendet",
+  "music.identifyRuns.column.proposal": "Vorschlag",
+  "music.identifyRuns.column.song": "Dein Titel",
   "music.identifyRuns.confirmCharge": "{tracks, plural, one {# Titel} other {# Titel}} zu identifizieren. Das kann bis zu {price} kosten: Du zahlst nur für Titel, die MusicBrainz findet, einmal pro Titel, und spätere Korrekturen sind kostenlos. Starten?",
   "music.identifyRuns.decision.accepted": "Übernommen",
   "music.identifyRuns.decision.pending": "Offen",

@@ -1034,6 +1034,8 @@
   "music.identifyRuns.actionFailed": "Cela n’a pas fonctionné",
   "music.identifyRuns.albumSearchHint": "Corrigez l’album ou l’artiste si les balises les nomment mal.",
   "music.identifyRuns.chosen": "Utilisée",
+  "music.identifyRuns.column.proposal": "Proposition",
+  "music.identifyRuns.column.song": "Ton morceau",
   "music.identifyRuns.confirmCharge": "{tracks, plural, one {# morceau à identifier} many {# de morceaux à identifier} other {# morceaux à identifier}}. Cela peut coûter jusqu’à {price} : vous ne payez que les morceaux que MusicBrainz trouve, une seule fois par morceau, et les corrections ultérieures sont gratuites. Lancer ?",
   "music.identifyRuns.decision.accepted": "Acceptée",
   "music.identifyRuns.decision.pending": "En attente",

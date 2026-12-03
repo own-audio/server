@@ -1034,6 +1034,8 @@
   "music.identifyRuns.actionFailed": "Ez nem sikerült",
   "music.identifyRuns.albumSearchHint": "Javítsa az albumot vagy az előadót, ha a címkék hibásan adják meg.",
   "music.identifyRuns.chosen": "Használatban",
+  "music.identifyRuns.column.proposal": "Javaslat",
+  "music.identifyRuns.column.song": "A dalod",
   "music.identifyRuns.confirmCharge": "{tracks, plural, one {# szám azonosítása.} other {# szám azonosítása.}} Ez legfeljebb {price} összegbe kerülhet: csak azokért a számokért fizet, amelyeket a MusicBrainz megtalál, számonként egyszer, és a későbbi javítás ingyenes. Elindítja?",
   "music.identifyRuns.decision.accepted": "Elfogadva",
   "music.identifyRuns.decision.pending": "Függőben",

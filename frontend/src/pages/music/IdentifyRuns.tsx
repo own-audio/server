@@ -2,7 +2,7 @@
 // Identify a library in the background, then go through what it proposes —
 // the server's identify runs (`features.identify_library`). Nothing here ever
 // writes to a file: accepting changes the library, and a run can be undone.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Disc3, Loader2, ScanSearch, Search, Trash2, Undo2, X } from "lucide-react";
@@ -42,6 +42,8 @@ import {
 import { Button, EmptyState, Input, Pill, SegmentedControl, Select, Skeleton, toast } from "../../components/ui";
 import { CoverArchiveThumb } from "../../components/CoverArchiveThumb";
 import { Page } from "../../components/shell/SplitView";
+import ResizeGrip from "../../components/shell/ResizeGrip";
+import { useColumnWidth, type ColumnWidthState } from "../../lib/columnWidth";
 import { useServerFeatures } from "../../lib/features";
 import { useMyPermissions } from "../../lib/permissions";
 import { cn } from "../../lib/cn";
@@ -73,6 +75,11 @@ type ReasonCode = keyof typeof REASONS;
 const EVIDENCE = ["tags", "name", "sound"] as const;
 const isEvidence = (e: string): e is (typeof EVIDENCE)[number] => (EVIDENCE as readonly string[]).includes(e);
 const isReason = (r: string): r is ReasonCode => r in REASONS;
+
+/** Song, arrow, proposal, actions. The two text columns are exactly the widths
+ *  dragged in the header (CSS variables, set once on the list), so every row
+ *  lines up; the buttons take what is left and wrap when it is not enough. */
+const ROW_COLUMNS = "sm:grid-cols-[var(--identify-song)_1rem_var(--identify-proposal)_minmax(0,1fr)]";
 
 const TAB_FILTER: Record<Tab, { class?: ProposalClass; decision?: Decision }> = {
   review: { class: "review", decision: "pending" },
@@ -358,6 +365,8 @@ function RunView({ run: r, title, tab, setTab, items, proposals, refresh, accept
   const groups = useMemo(() => groupBy(items), [items]);
   const pendingOrder = useMemo(() => groups.flatMap(([, ps]) => ps).filter((p) => p.decision === "pending"), [groups]);
   const [focused, setFocused] = useState<string | null>(null);
+  const songColumn = useColumnWidth("own-audio-identify-song", 300, 160, 600);
+  const proposalColumn = useColumnWidth("own-audio-identify-proposal", 420, 200, 700);
   const focusedIndex = pendingOrder.findIndex((p) => p.id === focused);
 
   // The row that was focused may be gone (decided): keep the place in the list.
@@ -406,7 +415,7 @@ function RunView({ run: r, title, tab, setTab, items, proposals, refresh, accept
     <Page
       title={title}
       back="/music/identify"
-      width="max-w-4xl"
+      width="max-w-7xl"
       actions={
         <div className="flex gap-2">
           {r.counts.accepted > 0 && (
@@ -463,7 +472,16 @@ function RunView({ run: r, title, tab, setTab, items, proposals, refresh, accept
       ) : items.length === 0 ? (
         <EmptyState icon={<ScanSearch />} title={t(`music.identifyRuns.empty.${tab}`)} description={isActive(r) ? t("music.identifyRuns.stillLooking") : ""} />
       ) : (
-        <div className="space-y-3">
+        <div
+          className="space-y-3"
+          style={{ "--identify-song": `${songColumn.width}px`, "--identify-proposal": `${proposalColumn.width}px` } as CSSProperties}
+        >
+          <div className={cn("hidden gap-2 px-[17px] text-xs font-medium text-muted sm:grid sm:items-center", ROW_COLUMNS)}>
+            <ColumnHeader label={t("music.identifyRuns.column.song")} column={songColumn} />
+            <span className="w-4" />
+            <ColumnHeader label={t("music.identifyRuns.column.proposal")} column={proposalColumn} />
+            <span />
+          </div>
           {groups.map(([groupId, ps]) => (
             <GroupCard key={groupId} proposals={ps} focused={focused} onFocus={setFocused} onChanged={refresh} />
           ))}
@@ -475,6 +493,16 @@ function RunView({ run: r, title, tab, setTab, items, proposals, refresh, accept
         </div>
       )}
     </Page>
+  );
+}
+
+function ColumnHeader({ label, column }: { label: string; column: ColumnWidthState }) {
+  const ref = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={ref} className="flex min-w-0 items-center gap-2">
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <ResizeGrip column={column} columnRef={ref} className="h-5 rounded-full bg-border" />
+    </div>
   );
 }
 
@@ -655,7 +683,8 @@ function ProposalRow({ p, first, focused, onFocus, onChanged }: {
       ref={ref}
       onClick={p.decision === "pending" ? onFocus : undefined}
       className={cn(
-        "grid gap-2 px-4 py-2.5 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-center",
+        "grid gap-2 px-4 py-2.5 sm:items-center",
+        ROW_COLUMNS,
         !first && "border-t border-border",
         focused && "bg-accent/5 ring-2 ring-inset ring-accent/40",
       )}
@@ -703,7 +732,7 @@ function ProposalRow({ p, first, focused, onFocus, onChanged }: {
         )}
         </div>
       </div>
-      <div className="flex justify-end gap-1">
+      <div className="flex flex-wrap justify-end gap-1">
         {canPick && (
           <Button size="sm" variant="ghost" icon={<Search className="h-4 w-4" />} onClick={() => setRecordingsOpen((v) => !v)}>
             {t("music.identifyRuns.otherRecording")}

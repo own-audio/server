@@ -1034,6 +1034,8 @@
   "music.identifyRuns.actionFailed": "Non ha funzionato",
   "music.identifyRuns.albumSearchHint": "Correggi l’album o l’artista se i tag li indicano in modo sbagliato.",
   "music.identifyRuns.chosen": "In uso",
+  "music.identifyRuns.column.proposal": "Proposta",
+  "music.identifyRuns.column.song": "Il tuo brano",
   "music.identifyRuns.confirmCharge": "{tracks, plural, one {# brano da identificare} many {# di brani da identificare} other {# brani da identificare}}. Può costare fino a {price}: paghi solo i brani che MusicBrainz trova, una volta per brano, e correggerli in seguito è gratuito. Vuoi iniziare?",
   "music.identifyRuns.decision.accepted": "Accettato",
   "music.identifyRuns.decision.pending": "In sospeso",

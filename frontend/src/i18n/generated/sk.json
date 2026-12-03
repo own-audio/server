@@ -1034,6 +1034,8 @@
   "music.identifyRuns.actionFailed": "Nepodarilo sa",
   "music.identifyRuns.albumSearchHint": "Ak značky album alebo interpreta pomenúvajú zle, opravte ich.",
   "music.identifyRuns.chosen": "Použitá",
+  "music.identifyRuns.column.proposal": "Návrh",
+  "music.identifyRuns.column.song": "Tvoja skladba",
   "music.identifyRuns.confirmCharge": "{tracks, plural, one {# skladba} few {# skladby} other {# skladieb}} na identifikáciu. Môže to stáť až {price}: platíte len za skladby, ktoré MusicBrainz nájde, za každú len raz, a neskoršie opravy sú zadarmo. Spustiť?",
   "music.identifyRuns.decision.accepted": "Prijaté",
   "music.identifyRuns.decision.pending": "Čaká",

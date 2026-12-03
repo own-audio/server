@@ -1040,6 +1040,8 @@ export interface MessageParams {
   "music.identifyRuns.actionFailed": undefined;
   "music.identifyRuns.albumSearchHint": undefined;
   "music.identifyRuns.chosen": undefined;
+  "music.identifyRuns.column.proposal": undefined;
+  "music.identifyRuns.column.song": undefined;
   "music.identifyRuns.confirmCharge": { "tracks": number; "price": string | number };
   "music.identifyRuns.decision.accepted": undefined;
   "music.identifyRuns.decision.pending": undefined;
