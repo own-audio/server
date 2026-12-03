@@ -7,6 +7,15 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-03
+
+Contract revision 30. API v2 revision 23.
+
+Identify music pairs the songs of an album with any track of the chosen release and says what
+looks wrong (another length, one track twice); another edition keeps only the songs it has. The
+organizer's artists, albums and folders follow the quick filter, and the proposals' columns can be
+resized. No migrations.
+
 ### Added
 
 - `GET /api/v2/identify/releases/{release}/tracks`: every track of a MusicBrainz release, disc by
