@@ -7,6 +7,12 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+## [1.0.12] - 2026-12-05
+
+Contract revision 30. API v2 revision 23.
+
+A library scan that finds nothing changed no longer writes to the database. No migrations.
+
 ### Fixed
 
 - A library scan that finds nothing changed writes nothing. Every scan used to stamp every known

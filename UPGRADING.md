@@ -35,6 +35,8 @@ artist and album ids change once: Subsonic clients re-sync their library, and
 stars, ratings and artist photos are carried over by the server. Authors and
 book tags are per household now (they were one list for the whole server).
 
+From 1.0.11 to 1.0.12: nothing to do, no migrations.
+
 From 1.0.10 to 1.0.11: nothing to do, no migrations. With your own `music-metadata`, update it to
 a build from 2026-12-03 or later so that *Identify music* can pair songs with every track of a
 release (an older one offers only the tracks the search matched).
