@@ -476,17 +476,61 @@ async fn adopt_moved(pool: &PgPool, folder: &FolderRow, root: &Path, rel: &str, 
     Ok(None)
 }
 
+/// The files one scan found, in a temporary table on a connection held for the
+/// scan, filled a folder at a time. The end of the scan marks missing what is
+/// not in it, so an unchanged file's row is never written: stamping every row
+/// on every scan was millions of updates a day on a NAS whose library had not
+/// changed. A temporary table writes no WAL and keeps memory flat however large
+/// the library is.
+struct SeenFiles(sqlx::pool::PoolConnection<sqlx::Postgres>);
+
+impl SeenFiles {
+    async fn start(pool: &PgPool) -> anyhow::Result<Self> {
+        let mut conn = pool.acquire().await?;
+        sqlx::query("CREATE TEMP TABLE IF NOT EXISTS library_scan_seen (rel_path TEXT PRIMARY KEY)")
+            .execute(&mut *conn)
+            .await?;
+        // Left over on this connection by a scan that failed half-way.
+        sqlx::query("TRUNCATE library_scan_seen").execute(&mut *conn).await?;
+        Ok(Self(conn))
+    }
+
+    async fn add(&mut self, rels: &[String]) -> anyhow::Result<()> {
+        sqlx::query("INSERT INTO library_scan_seen SELECT unnest($1::text[]) ON CONFLICT DO NOTHING")
+            .bind(rels)
+            .execute(&mut *self.0)
+            .await?;
+        Ok(())
+    }
+
+    /// Marks missing the folder's files this scan did not find; returns how many.
+    async fn mark_missing(mut self, folder_id: Uuid) -> anyhow::Result<i64> {
+        let missing: i64 = sqlx::query_scalar(
+            "WITH m AS (
+                 UPDATE library_files lf SET missing = true
+                 WHERE lf.folder_id = $1 AND NOT lf.missing
+                   AND NOT EXISTS (SELECT 1 FROM library_scan_seen s WHERE s.rel_path = lf.rel_path)
+                 RETURNING 1)
+             SELECT count(*) FROM m",
+        )
+        .bind(folder_id)
+        .fetch_one(&mut *self.0)
+        .await?;
+        sqlx::query("DROP TABLE library_scan_seen").execute(&mut *self.0).await?;
+        Ok(missing)
+    }
+}
+
 /// Walk one folder. Returns `(files looked at, items added)`.
 pub async fn scan_folder(state: &AppState, folder: &FolderRow) -> anyhow::Result<(u64, u64)> {
     let pool = state.db();
     let root = PathBuf::from(&folder.path);
     anyhow::ensure!(root.is_dir(), "{} is not a folder the server can read", folder.path);
-    let started: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
-        "UPDATE library_folders SET scan_started_at = now(), scan_error = NULL WHERE id = $1 RETURNING scan_started_at",
-    )
-    .bind(folder.id)
-    .fetch_one(pool)
-    .await?;
+    sqlx::query("UPDATE library_folders SET scan_started_at = now(), scan_error = NULL WHERE id = $1")
+        .bind(folder.id)
+        .execute(pool)
+        .await?;
+    let mut found = SeenFiles::start(pool).await?;
 
     let ctx = owner_context(folder);
     let family_id = (folder.visibility == "family").then_some(folder.family_id);
@@ -521,6 +565,7 @@ pub async fn scan_folder(state: &AppState, folder: &FolderRow) -> anyhow::Result
         SCANNED.fetch_add(audio.len() as u64, Ordering::Relaxed);
 
         let rels: Vec<String> = audio.iter().map(|a| a.0.clone()).collect();
+        found.add(&rels).await?;
         let known = known_files(pool, folder.id, &rels).await?;
         let (unchanged, fresh): (Vec<_>, Vec<_>) = audio.into_iter().partition(|(rel, _, size, mtime)| {
             known.get(rel).is_some_and(|k| k.size == *size as i64 && k.mtime == *mtime)
@@ -528,9 +573,10 @@ pub async fn scan_folder(state: &AppState, folder: &FolderRow) -> anyhow::Result
 
         if !unchanged.is_empty() {
             let rels: Vec<String> = unchanged.iter().map(|a| a.0.clone()).collect();
+            // Only the files that are back after being missing.
             sqlx::query(
-                "UPDATE library_files SET last_seen_at = now(), missing = false
-                 WHERE folder_id = $1 AND rel_path = ANY($2)",
+                "UPDATE library_files SET missing = false
+                 WHERE folder_id = $1 AND rel_path = ANY($2) AND missing",
             )
             .bind(folder.id)
             .bind(&rels)
@@ -610,17 +656,7 @@ pub async fn scan_folder(state: &AppState, folder: &FolderRow) -> anyhow::Result
     }
     read_pending_audio_props(pool, folder, &root).await?;
 
-    let missing: i64 = sqlx::query_scalar(
-        "WITH m AS (
-             UPDATE library_files SET missing = true
-             WHERE folder_id = $1 AND last_seen_at < $2 AND NOT missing
-             RETURNING 1)
-         SELECT count(*) FROM m",
-    )
-    .bind(folder.id)
-    .bind(started)
-    .fetch_one(pool)
-    .await?;
+    let missing = found.mark_missing(folder.id).await?;
     sync_missing_items(pool, folder.id).await?;
     sqlx::query(
         "UPDATE library_folders
@@ -1075,5 +1111,182 @@ mod tests {
         assert_eq!(got[2], ("/more".to_string(), "music".to_string(), "private".to_string()));
         cfg.library.as_mut().unwrap().folders = Some(r#"[{"path": "/x", "kind": "video"}]"#.into());
         assert!(configured(&cfg).is_err());
+    }
+
+    /// Scans against a throwaway database made on the PostgreSQL server that
+    /// `OWN_AUDIO_TEST_DATABASE_URL` points at (a role allowed `CREATE DATABASE`).
+    /// Without it the tests are skipped, as the ffmpeg ones are without ffmpeg.
+    struct ScanDb {
+        admin: PgPool,
+        name: String,
+        url: String,
+        folder: FolderRow,
+        root: tempfile::TempDir,
+        media: tempfile::TempDir,
+    }
+
+    impl ScanDb {
+        async fn create() -> Option<Self> {
+            let Ok(admin_url) = std::env::var("OWN_AUDIO_TEST_DATABASE_URL") else {
+                eprintln!("skipped: OWN_AUDIO_TEST_DATABASE_URL is not set");
+                return None;
+            };
+            let admin = crate::db::connect(&admin_url, 1).await.expect("connect to the test server");
+            let name = format!("own_audio_scan_test_{}", Uuid::new_v4().simple());
+            sqlx::query(&format!("CREATE DATABASE {name}")).execute(&admin).await.unwrap();
+            let mut url = url::Url::parse(&admin_url).unwrap();
+            url.set_path(&name);
+            let url = url.to_string();
+
+            let pool = crate::db::connect(&url, 2).await.unwrap();
+            crate::db::migrate(&pool).await.unwrap();
+            let user: Uuid = sqlx::query_scalar("INSERT INTO users (email, display_name) VALUES ('scan@example.com', 'Scan') RETURNING id")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let family: Uuid = sqlx::query_scalar("INSERT INTO families (name, created_by) VALUES ('Scan', $1) RETURNING id")
+                .bind(user)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let root = tempfile::tempdir().unwrap();
+            let folder: FolderRow = sqlx::query_as(
+                "INSERT INTO library_folders (path, kind, family_id, owner_id)
+                 VALUES ($1, 'music', $2, $3)
+                 RETURNING id, path, kind, family_id, owner_id, visibility",
+            )
+            .bind(root.path().to_str().unwrap())
+            .bind(family)
+            .bind(user)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            pool.close().await;
+            Some(Self { admin, name, url, folder, root, media: tempfile::tempdir().unwrap() })
+        }
+
+        /// A file the folder holds and the scanner already knows, unchanged: no
+        /// tags to read, so the scan needs neither ffmpeg nor storage.
+        async fn known_file(&self, rel: &str) {
+            let path = self.root.path().join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, rel.as_bytes()).unwrap();
+            let (_, size, mtime) = self.listed(rel);
+            let pool = crate::db::connect(&self.url, 1).await.unwrap();
+            sqlx::query("INSERT INTO library_files (folder_id, rel_path, size_bytes, mtime_secs) VALUES ($1, $2, $3, $4)")
+                .bind(self.folder.id)
+                .bind(rel)
+                .bind(size as i64)
+                .bind(mtime)
+                .execute(&pool)
+                .await
+                .unwrap();
+            pool.close().await;
+        }
+
+        fn listed(&self, rel: &str) -> (String, u64, i64) {
+            let path = self.root.path().join(rel);
+            let name = path.file_name().unwrap().to_str().unwrap().to_string();
+            list_dir(path.parent().unwrap()).unwrap().1.into_iter().find(|f| f.0 == name).unwrap()
+        }
+
+        /// One scan, on a pool of its own that is closed afterwards: a session
+        /// reports its statistics when it ends, so the counts can be read next.
+        async fn scan(&self) {
+            let config: crate::app::AppConfig = serde_json::from_value(serde_json::json!({
+                "server": {}, "database_url": self.url, "auth": {"session_secret": "s"},
+                "storage": {"kind": "local", "path": self.media.path()},
+            }))
+            .unwrap();
+            let pool = crate::db::connect(&self.url, 4).await.unwrap();
+            let links = crate::storage::MediaLinks::new("s", None);
+            let store = crate::storage::connect(&config.storage, links).await.unwrap();
+            let hooks = crate::hooks::noop_factory()(&config);
+            let state = AppState::new(config, pool.clone(), store, hooks);
+            scan_folder(&state, &self.folder).await.unwrap();
+            drop(state);
+            pool.close().await;
+        }
+
+        /// `(rel_path, xmin, missing)` of every row, and `library_files`'
+        /// `n_tup_upd`, read once the scan's sessions have gone.
+        async fn rows(&self) -> (Vec<(String, String, bool)>, i64) {
+            for _ in 0..200 {
+                let others: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = $1")
+                    .bind(&self.name)
+                    .fetch_one(&self.admin)
+                    .await
+                    .unwrap();
+                if others == 0 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+            let pool = crate::db::connect(&self.url, 1).await.unwrap();
+            let rows = sqlx::query_as("SELECT rel_path, xmin::text, missing FROM library_files ORDER BY rel_path")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+            let updates: i64 = sqlx::query_scalar("SELECT n_tup_upd FROM pg_stat_user_tables WHERE relname = 'library_files'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            pool.close().await;
+            (rows, updates)
+        }
+
+        async fn drop_db(self) {
+            sqlx::query(&format!("DROP DATABASE {} WITH (FORCE)", self.name)).execute(&self.admin).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unchanged_rescan_writes_nothing() {
+        let Some(db) = ScanDb::create().await else { return };
+        for rel in ["a.mp3", "b.flac", "Artist/Album/01 One.mp3", "Artist/Album/02 Two.mp3"] {
+            db.known_file(rel).await;
+        }
+        db.scan().await;
+        let (before, updates_before) = db.rows().await;
+        assert_eq!(before.len(), 4);
+        assert!(before.iter().all(|r| !r.2), "nothing is missing: {before:?}");
+
+        db.scan().await;
+        let (after, updates_after) = db.rows().await;
+        assert_eq!(after, before, "an unchanged scan rewrote rows");
+        assert_eq!(updates_after, updates_before, "an unchanged scan updated library_files");
+        db.drop_db().await;
+    }
+
+    #[tokio::test]
+    async fn a_deleted_file_goes_missing_and_comes_back() {
+        let Some(db) = ScanDb::create().await else { return };
+        for rel in ["a.mp3", "Album/01.mp3", "Album/02.mp3"] {
+            db.known_file(rel).await;
+        }
+        db.scan().await;
+        let (_, updates) = db.rows().await;
+
+        let gone = db.root.path().join("Album/02.mp3");
+        let (_, _, mtime) = db.listed("Album/02.mp3");
+        let bytes = std::fs::read(&gone).unwrap();
+        std::fs::remove_file(&gone).unwrap();
+        db.scan().await;
+        let (rows, updates_gone) = db.rows().await;
+        let missing: Vec<&str> = rows.iter().filter(|r| r.2).map(|r| r.0.as_str()).collect();
+        assert_eq!(missing, ["Album/02.mp3"]);
+        // One row written, and the count shows it: the statistics are read after they are flushed.
+        assert_eq!(updates_gone, updates + 1);
+
+        // Back as it was: same size, same modification time, so unchanged and not read again.
+        std::fs::write(&gone, bytes).unwrap();
+        let file = std::fs::File::options().write(true).open(&gone).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(mtime as u64)).unwrap();
+        drop(file);
+        db.scan().await;
+        let (rows, updates_back) = db.rows().await;
+        assert!(rows.iter().all(|r| !r.2), "still missing: {rows:?}");
+        assert_eq!(updates_back, updates_gone + 1);
+        db.drop_db().await;
     }
 }

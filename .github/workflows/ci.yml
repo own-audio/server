@@ -31,6 +31,15 @@ jobs:
   server:
     name: server (check, clippy, test, licences)
     runs-on: ubuntu-latest
+    # For the tests that need a database (library_folders' scan tests); they make their own.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      OWN_AUDIO_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v7
         # History and tags, for the contract check against the last release.

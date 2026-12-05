@@ -7,6 +7,14 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+### Fixed
+
+- A library scan that finds nothing changed writes nothing. Every scan used to stamp every known
+  file's row to tell which files had gone, about 3 million row updates a day for a 10,000-song
+  library on the default 5-minute interval, all of it disk writes on a NAS. Files that are gone
+  are now found by what the scan saw, and only rows whose state changes are written. No
+  migrations.
+
 ## [1.0.11] - 2026-12-03
 
 Contract revision 30. API v2 revision 23.
