@@ -7,7 +7,11 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
-Migration 0141 (`listening_sessions.device_id`, nullable, nothing rewritten).
+## [1.0.13-beta.2] - 2026-12-06
+
+Contract revision 30. API v2 revision 23. A beta: test it before you rely on it. Migration 0141
+(`listening_sessions.device_id`, nullable, nothing rewritten). Two security fixes between members of
+a household; update.
 
 ### Changed
 
