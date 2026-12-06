@@ -7,6 +7,11 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+## [1.0.13-beta.1] - 2026-12-06
+
+Contract revision 30. API v2 revision 23. A beta: test it before you rely on it. Console
+changes only; no migrations.
+
 ### Added
 
 - Console: an episode's summary has a language picker (remembered on the device), and once the
