@@ -185,9 +185,11 @@ export async function queueTrack(t: MusicTrack) {
   usePlayerStore.getState().addToQueue(await toPlayerTrack(t));
 }
 
+/** The original recording of this episode is in the player; a translation of it is not the
+ *  original, so its button starts the original instead of pausing the translation. */
 export function isCurrentEpisode(episodeId: string) {
   const t = usePlayerStore.getState().track;
-  return t?.kind === "podcast" && t.epId === episodeId;
+  return t?.kind === "podcast" && t.epId === episodeId && !t.translationId;
 }
 
 /** Episodes need a server-side copy before they can stream (client guide §12). */

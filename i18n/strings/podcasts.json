@@ -844,6 +844,17 @@
     "it": "Riproduci la traduzione in {language}",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
+  "podcasts.translation.chip": {
+    "en": "translation into {language}",
+    "cs": "překlad do jazyka {language}",
+    "sk": "preklad do jazyka {language}",
+    "hu": "fordítás: {language}",
+    "de": "Übersetzung in {language}",
+    "fr": "traduction en {language}",
+    "es": "traducción al {language}",
+    "it": "traduzione in {language}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
   "podcasts.translation.status.translating": {
     "en": "Translating…",
     "cs": "Překládání…",
@@ -1544,6 +1555,28 @@
     "fr": "Masquer le résumé",
     "es": "Ocultar resumen",
     "it": "Nascondi riassunto",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "podcasts.feed.episode.ai.open": {
+    "en": "Summary",
+    "cs": "Shrnutí",
+    "sk": "Zhrnutie",
+    "hu": "Összefoglaló",
+    "de": "Zusammenfassung",
+    "fr": "Résumé",
+    "es": "Resumen",
+    "it": "Riassunto",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "podcasts.feed.episode.ai.language": {
+    "en": "Summary language",
+    "cs": "Jazyk shrnutí",
+    "sk": "Jazyk zhrnutia",
+    "hu": "Az összefoglaló nyelve",
+    "de": "Sprache der Zusammenfassung",
+    "fr": "Langue du résumé",
+    "es": "Idioma del resumen",
+    "it": "Lingua del riassunto",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
   },
   "podcasts.feed.episode.ai.cost": {

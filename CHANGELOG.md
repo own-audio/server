@@ -7,6 +7,21 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+### Added
+
+- Console: an episode's summary has a language picker (remembered on the device), and once the
+  family has a summary or questions, the button reads "Summary" and opens the one made last in
+  its language and length, instead of offering to make one again. Needs the hosted edition's
+  `GET /api/v2/summaries/episodes/{id}/summaries`; without it the console behaves as before.
+- Console: an episode's translations are in its row, beside the original: a finished one plays
+  from there (language and length), one in progress shows its state. One request per show
+  (`/podcast-translate/feeds/{id}`).
+
+### Fixed
+
+- Console: while a translation of an episode plays, the episode's own button shows play and
+  starts the original, instead of showing pause and pausing the translation.
+
 ## [1.0.12] - 2026-12-05
 
 Contract revision 30. API v2 revision 23.

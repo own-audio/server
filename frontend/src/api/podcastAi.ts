@@ -50,6 +50,21 @@ export async function getSummary(episodeId: string, language: string, length: Su
   }
 }
 
+/** The languages a summary can be written in, as the server knows them. */
+export const SUMMARY_LANGUAGES = ["cs", "en", "sk", "de", "pl", "hu", "fr", "es", "it"] as const;
+
+/** Every summary the household has of this episode, newest first; none from a server without
+ *  the list (before December 2026). */
+export async function listSummaries(episodeId: string): Promise<EpisodeSummary[]> {
+  try {
+    const { data } = await api.get<EpisodeSummary[]>(`/summaries/episodes/${episodeId}/summaries`, v2);
+    return data;
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 404) return [];
+    throw err;
+  }
+}
+
 /** Made now and paid from the family's credit, or the one already made. */
 export async function createSummary(episodeId: string, language: string, length: SummaryLength): Promise<EpisodeSummary> {
   const { data } = await api.post<EpisodeSummary>(`/summaries/episodes/${episodeId}/summary`, { language, length }, v2);

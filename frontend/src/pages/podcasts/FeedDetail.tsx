@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, Check, Compass, ChevronDown, ChevronUp, CircleCheck, CloudDownload, Download, ImageDown, Inbox, Languages, Loader2, Pause, Play, RefreshCw, Save, Undo2, UserCheck } from "lucide-react";
 import { getEpisodeTranscript, getFeed, listEpisodes, similarFeeds, subscribeFeed, syncImages, refreshFeed, setFeedVisibility, downloadEpisode, getStreamUrl, setAutoStore, storeAll, type StoreAllResult } from "../../api/podcasts";
 import { bulkSetEpisodesPlayed } from "../../api/playback";
-import { listTranslations } from "../../api/podcastTranslate";
-import { askEpisode, clearQuestions, createSummary, getSummary, listQuestions, type AskedTurn, type SummaryLength } from "../../api/podcastAi";
+import { listFeedTranslations, listTranslations } from "../../api/podcastTranslate";
+import { askEpisode, clearQuestions, createSummary, getSummary, listQuestions, listSummaries, SUMMARY_LANGUAGES, type AskedTurn, type EpisodeSummary, type SummaryLength } from "../../api/podcastAi";
 import { apiErrorMessage } from "../../lib/apiError";
 import { formatDate, formatDuration, stripHtml } from "../../lib/format";
 import { formatAmount } from "../../api/billing";
@@ -14,7 +14,7 @@ import { playEpisode } from "../../lib/play";
 import { getTranslationProgress, subscribeToTranslationProgress } from "../../lib/translationProgress";
 import { playTranslation } from "../../lib/playTranslation";
 import { usePlayerStore } from "../../store/playerStore";
-import { Button, IconButton, Cover, Dialog, DialogContent, EmptyState, MachineTranslationBadge, MenuItem, Pill, SearchField, SegmentedControl, Skeleton, toast } from "../../components/ui";
+import { Button, IconButton, Cover, Dialog, DialogContent, EmptyState, MachineTranslationBadge, MenuItem, Pill, SearchField, SegmentedControl, Select, Skeleton, toast } from "../../components/ui";
 import { MoreMenuTrigger } from "../../components/library/BrowseControls";
 import { ClampedText } from "../../components/library/ClampedText";
 import TranslateEpisodeModal from "./TranslateEpisodeModal";
@@ -116,6 +116,60 @@ const STATUS_LABEL: Record<PodcastEpisodeTranslation["status"], PlainKey> = {
   complete: "podcasts.translation.status.complete",
   failed: "podcasts.translation.status.failed",
 };
+
+/* An episode's translations right in its row, beside the original: a finished one plays from
+   here without opening the episode, one in progress says how far it is. Failed ones stay with
+   their explanation in the opened episode. */
+function TranslationChips({
+  translations,
+  episode,
+  showTitle,
+}: {
+  translations: PodcastEpisodeTranslation[];
+  episode: { id: string; title: string; durationSecs: number | null; feedId: string };
+  showTitle: string | null;
+}) {
+  const { t } = useT();
+  const current = usePlayerStore((s) => s.track);
+  const playing = usePlayerStore((s) => s.playing);
+  const shown = translations.filter((tr) => tr.status !== "failed");
+  if (shown.length === 0) return null;
+  return (
+    // Its own clicks: the row around it opens and closes the episode.
+    <div className="mt-2 flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {shown.map((tr) => {
+        const language = tr.target_language.toUpperCase();
+        if (tr.status !== "complete" || !tr.stream_url) {
+          return (
+            <span key={tr.id} className="flex items-center gap-1 rounded-pill border border-border px-2 py-0.5 text-xs text-muted">
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+              {language} · {t(STATUS_LABEL[tr.status])}
+            </span>
+          );
+        }
+        const isCurrent = current?.kind === "podcast" && current.translationId === tr.id;
+        const label = isCurrent && playing ? t("common.action.pause") : t("common.action.play");
+        return (
+          <button
+            key={tr.id}
+            type="button"
+            onClick={() => playTranslation(tr, episode, showTitle)}
+            aria-label={`${label}: ${t("podcasts.translation.chip", { language })}`}
+            className={cn(
+              "flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors",
+              isCurrent ? "border-accent bg-accent/15 text-accent-text" : "border-accent/50 text-accent-text hover:bg-accent/10"
+            )}
+          >
+            {isCurrent && playing ? <Pause className="h-3 w-3 fill-current" aria-hidden /> : <Play className="h-3 w-3 fill-current" aria-hidden />}
+            <Languages className="h-3 w-3" aria-hidden />
+            {language}
+            {tr.duration_secs != null && <span className="font-normal text-muted">{formatDuration(tr.duration_secs)}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /* Translations of one episode. The server's `notice` is rendered verbatim
    beside a finished one — the contract requires it on every surface that
@@ -310,6 +364,14 @@ export default function FeedDetail({ feedId }: { feedId: string }) {
   const current = usePlayerStore((s) => s.track);
   const playing = usePlayerStore((s) => s.playing);
   const [busy, setBusy] = useState<string | null>(null);
+  // Every translation of the show in one request, so each episode row can offer its own.
+  const translationOn = useServerFeatures().features.translation === true;
+  const { data: feedTranslations = [] } = useQuery({
+    queryKey: ["podcast-feed-translations", feedId],
+    queryFn: () => listFeedTranslations(feedId),
+    enabled: translationOn,
+    refetchInterval: (q) => ((q.state.data ?? []).some((tr) => tr.status !== "complete" && tr.status !== "failed") ? 5000 : false),
+  });
 
   const [storingAll, setStoringAll] = useState(false);
   const [audienceOpen, setAudienceOpen] = useState(false);
@@ -526,6 +588,8 @@ export default function FeedDetail({ feedId }: { feedId: string }) {
           {episodes.map((ep) => {
             const isOpen = expanded === ep.id;
             const isCurrent = current?.kind === "podcast" && current.epId === ep.id;
+            // The row lights up for a translation too; its play button is for the original only.
+            const originalPlaying = isCurrent && !current?.translationId && playing;
             const fetching = (fetchToServer.isPending && fetchToServer.variables?.id === ep.id) || busy === ep.id;
             const pct = ep.progress_secs != null && ep.duration_secs ? Math.min(100, (ep.progress_secs / ep.duration_secs) * 100) : 0;
             return (
@@ -555,18 +619,23 @@ export default function FeedDetail({ feedId }: { feedId: string }) {
                     {pct > 0 && !ep.completed && (
                       <div className="mt-1.5 h-0.5 w-40 rounded-pill bg-border"><div className="h-full rounded-pill bg-accent" style={{ width: `${pct}%` }} /></div>
                     )}
+                    <TranslationChips
+                      translations={feedTranslations.filter((tr) => tr.episode_id === ep.id)}
+                      episode={{ id: ep.id, title: ep.title, durationSecs: ep.duration_secs ?? null, feedId }}
+                      showTitle={feed.title}
+                    />
                   </div>
                   {ep.audio_url && (
                     <IconButton
                       size="sm"
-                      label={isCurrent && playing ? t("common.action.pause") : ep.has_local ? t("common.action.play") : t("podcasts.feed.episode.fetchAndPlay")}
+                      label={originalPlaying ? t("common.action.pause") : ep.has_local ? t("common.action.play") : t("podcasts.feed.episode.fetchAndPlay")}
                       onClick={() => void play(ep)}
                       disabled={fetching}
                       tone="accent"
                     >
                       {fetching ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : isCurrent && playing ? (
+                      ) : originalPlaying ? (
                         <Pause className="h-4 w-4 fill-current" />
                       ) : ep.has_local ? (
                         <Play className="h-4 w-4 translate-x-px fill-current" />
@@ -646,6 +715,10 @@ function EpisodeTools({ feedId, episodeId }: { feedId: string; episodeId: string
   const summaries = useServerFeatures().features.summaries === true;
   const [panel, setPanel] = useState<"transcript" | "summary" | null>(null);
   const toggle = (p: "transcript" | "summary") => setPanel(panel === p ? null : p);
+  // What the household already has, so the button opens it rather than offering to pay again.
+  const made = useQuery({ queryKey: ["podcast-summaries", episodeId], queryFn: () => listSummaries(episodeId), enabled: summaries, staleTime: 10 * 60 * 1000 });
+  const asked = useQuery({ queryKey: ["podcast-questions", episodeId], queryFn: () => listQuestions(episodeId), enabled: summaries, staleTime: 10 * 60 * 1000 });
+  const hasAny = (made.data?.length ?? 0) > 0 || (asked.data?.length ?? 0) > 0;
   return (
     <div>
       <div className="flex flex-wrap gap-2">
@@ -654,27 +727,45 @@ function EpisodeTools({ feedId, episodeId }: { feedId: string; episodeId: string
         </Button>
         {summaries && (
           <Button variant="secondary" size="sm" onClick={() => toggle("summary")} aria-expanded={panel === "summary"}>
-            {panel === "summary" ? t("podcasts.feed.episode.ai.hide") : t("podcasts.feed.episode.ai.summarize")}
+            {panel === "summary"
+              ? t("podcasts.feed.episode.ai.hide")
+              : hasAny
+                ? t("podcasts.feed.episode.ai.open")
+                : t("podcasts.feed.episode.ai.summarize")}
           </Button>
         )}
       </div>
       {panel === "transcript" && <EpisodeTranscriptView feedId={feedId} episodeId={episodeId} />}
-      {panel === "summary" && <EpisodeSummaryView episodeId={episodeId} />}
+      {panel === "summary" && !made.isPending && <EpisodeSummaryView episodeId={episodeId} latest={made.data?.[0]} />}
     </div>
   );
 }
 
-/** The household's summary in three lengths (each made on request, paid) and questions answered
- * from the transcript, each with what it cost. */
-function EpisodeSummaryView({ episodeId }: { episodeId: string }) {
+/** The summary language last picked on this device, so the next episode starts there. */
+const SUMMARY_LANGUAGE_KEY = "audio2.summaryLanguage.v1";
+
+function initialSummaryLanguage(latest: EpisodeSummary | undefined, locale: string): string {
+  const known = (code: string | null | undefined) => (SUMMARY_LANGUAGES as readonly string[]).includes(code ?? "") ? code! : null;
+  return known(latest?.language) ?? known(localStorage.getItem(SUMMARY_LANGUAGE_KEY)) ?? known(locale.split("-")[0]) ?? "en";
+}
+
+/** The household's summary in a language and three lengths (each made on request, paid) and
+ * questions answered from the transcript, each with what it cost. Opens on the summary made
+ * last, so one already paid for is there without asking. */
+function EpisodeSummaryView({ episodeId, latest }: { episodeId: string; latest?: EpisodeSummary }) {
   const { t, locale } = useT();
   const queryClient = useQueryClient();
-  const [length, setLength] = useState<SummaryLength>("medium");
-  const key = ["podcast-summary", episodeId, locale, length];
-  const summary = useQuery({ queryKey: key, queryFn: () => getSummary(episodeId, locale, length), staleTime: 10 * 60 * 1000 });
+  const [length, setLength] = useState<SummaryLength>(latest?.length ?? "medium");
+  const [language, setLanguage] = useState(() => initialSummaryLanguage(latest, locale));
+  const languageNames = useMemo(() => new Intl.DisplayNames([locale], { type: "language" }), [locale]);
+  const key = ["podcast-summary", episodeId, language, length];
+  const summary = useQuery({ queryKey: key, queryFn: () => getSummary(episodeId, language, length), staleTime: 10 * 60 * 1000 });
   const make = useMutation({
-    mutationFn: (l: SummaryLength) => createSummary(episodeId, locale, l),
-    onSuccess: (made) => queryClient.setQueryData(["podcast-summary", episodeId, locale, made.length ?? length], made),
+    mutationFn: (l: SummaryLength) => createSummary(episodeId, language, l),
+    onSuccess: (made) => {
+      queryClient.setQueryData(["podcast-summary", episodeId, made.language ?? language, made.length ?? length], made);
+      void queryClient.invalidateQueries({ queryKey: ["podcast-summaries", episodeId] });
+    },
   });
   const [question, setQuestion] = useState("");
   const turnsKey = ["podcast-questions", episodeId];
@@ -699,6 +790,23 @@ function EpisodeSummaryView({ episodeId }: { episodeId: string }) {
   const lengths: SummaryLength[] = ["short", "medium", "long"];
   return (
     <div className="mt-2 space-y-3 rounded-lg border border-border p-3 text-sm leading-relaxed">
+      <div className="max-w-xs">
+        <Select
+          label={t("podcasts.feed.episode.ai.language")}
+          value={language}
+          onChange={(e) => {
+            setLanguage(e.target.value);
+            localStorage.setItem(SUMMARY_LANGUAGE_KEY, e.target.value);
+            make.reset();
+          }}
+        >
+          {SUMMARY_LANGUAGES.map((code) => (
+            <option key={code} value={code}>
+              {languageNames.of(code) ?? code}
+            </option>
+          ))}
+        </Select>
+      </div>
       <div role="radiogroup" aria-label={t("podcasts.feed.episode.ai.length")} className="flex gap-1">
         {lengths.map((l) => (
           <button
