@@ -1208,16 +1208,17 @@ def finding(ctx: Ctx, problem) -> None:
     ctx.check("a limit of 0: 400", problem(ctx.request("GET", "/api/v2/tracks/random?limit=0", tok), 400, "invalid_limit"))
 
     now = dt.datetime.now(dt.timezone.utc)
-    def play(tid: str, minutes_ago: int, n: int) -> dict:
+    # These songs have no known length, so a play counts at four minutes heard (or at its end).
+    def play(tid: str, minutes_ago: int, n: int, heard_ms: int = 240000, reason: str = "finished") -> dict:
         end = now - dt.timedelta(minutes=minutes_ago)
-        return {"client_id": f"find-{sfx}-{tid}-{n}", "kind": "track", "id": tid, "started_at": (end - dt.timedelta(minutes=3)).isoformat(),
-                "ended_at": end.isoformat(), "listened_ms": 180000, "ended_reason": "finished"}
-    st, results = req("POST", "/api/v2/me/plays", {"plays": [play(one, 30, 1), play(one, 20, 2), play(two, 10, 1)]})
+        return {"client_id": f"find-{sfx}-{tid}-{n}", "kind": "track", "id": tid, "started_at": (end - dt.timedelta(milliseconds=heard_ms)).isoformat(),
+                "ended_at": end.isoformat(), "listened_ms": heard_ms, "ended_reason": reason}
+    st, results = req("POST", "/api/v2/me/plays", {"plays": [play(one, 30, 1), play(one, 20, 2), play(two, 10, 1), play(two, 5, 2, 10000, "skipped")]})
     ctx.check("plays with an ended_reason the database does not know are kept (the reason dropped)",
-              st == 200 and [r["status"] for r in results] == ["ok", "ok", "ok"], str(results))
+              st == 200 and [r["status"] for r in results] == ["ok", "ok", "ok", "ok"], str(results))
     most = req("GET", "/api/v2/me/played?kind=track&order=most")[1]["items"]
     recent = req("GET", "/api/v2/me/played?kind=track")[1]["items"]
-    ctx.check("most played first, with the counts", [(p["id"], p["play_count"]) for p in most[:2]] == [(one, 2), (two, 1)], str(most)[:200])
+    ctx.check("most played first, with the counts; a ten-second skip is no play", [(p["id"], p["play_count"]) for p in most[:2]] == [(one, 2), (two, 1)], str(most)[:200])
     ctx.check("most recently played first", [p["id"] for p in recent[:2]] == [two, one], str(recent)[:200])
     albums = req("GET", "/api/v2/me/played?kind=album&order=most")[1]["items"]
     ctx.check("per album: its tracks' plays together", albums and albums[0]["play_count"] == 3 and albums[0]["kind"] == "album", str(albums)[:200])
