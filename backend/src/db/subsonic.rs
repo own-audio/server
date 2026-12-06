@@ -372,14 +372,15 @@ pub async fn album_play_stats(
                 MAX(GREATEST(s.last_session, pr.updated_at)) AS last_played
          FROM music_tracks t
          LEFT JOIN (
-             SELECT item_id, COUNT(*) AS plays, MAX(ended_at) AS last_session
-             FROM listening_sessions
-             WHERE media_kind = 'music' AND user_id = $1
-             GROUP BY item_id
+             SELECT ls.item_id, COUNT(*) FILTER (WHERE {PLAY}) AS plays, MAX(ls.ended_at) AS last_session
+             FROM listening_sessions ls JOIN music_tracks lt ON lt.id = ls.item_id
+             WHERE ls.media_kind = 'music' AND ls.user_id = $1
+             GROUP BY ls.item_id
          ) s ON s.item_id = t.id
          LEFT JOIN music_progress pr ON pr.track_id = t.id AND pr.user_id = $1
          WHERE {VISIBLE} AND t.album_id IS NOT NULL
-         GROUP BY t.album_id"
+         GROUP BY t.album_id",
+        PLAY = crate::db::stats::counts_as_play("ls", "lt.duration_secs")
     );
     bind_viewer!(sqlx::query_as::<_, AlbumPlayStats>(&sql), viewer)
         .fetch_all(pool)

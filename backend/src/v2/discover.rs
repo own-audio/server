@@ -226,6 +226,8 @@ pub struct Played {
     pub kind: String,
     pub id: Uuid,
     /// How many times the caller played it (an album: its tracks' plays together).
+    // To the end, or for half its length or four minutes: skips and pauses are not plays, and
+    // `order=most` leaves out what has none (`db::stats::counts_as_play`).
     pub play_count: i64,
     pub last_played_at: DateTime<Utc>,
 }

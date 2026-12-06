@@ -1491,7 +1491,10 @@ pub async fn random_tracks(pool: &PgPool, viewer: Viewer, genre_id: Option<Uuid>
 }
 
 /// The viewer's own plays of what they can still see, per track or per album:
-/// (id, plays, last played), most recent or most played first.
+/// (id, plays, last played), most recent or most played first. A play is a
+/// session that counts as one (`stats::counts_as_play`): skips and pauses are
+/// not, so "most played" leaves out what was only ever skipped; "recent" lists
+/// everything heard, with its count of plays.
 pub async fn played(
     pool: &PgPool,
     viewer: Viewer,
@@ -1500,12 +1503,18 @@ pub async fn played(
     limit: i64,
 ) -> anyhow::Result<Vec<(Uuid, i64, DateTime<Utc>)>> {
     let key = if per_album { "t.album_id" } else { "t.id" };
-    let order = if most { "count(*) DESC, max(COALESCE(s.ended_at, s.started_at)) DESC" } else { "max(COALESCE(s.ended_at, s.started_at)) DESC" };
+    let plays = format!("count(*) FILTER (WHERE {})", crate::db::stats::counts_as_play("s", "t.duration_secs"));
+    let (having, order) = if most {
+        (format!("HAVING {plays} > 0"), format!("{plays} DESC, max(COALESCE(s.ended_at, s.started_at)) DESC"))
+    } else {
+        (String::new(), "max(COALESCE(s.ended_at, s.started_at)) DESC".to_string())
+    };
     let sql = format!(
-        "SELECT {key}, count(*), max(COALESCE(s.ended_at, s.started_at))
+        "SELECT {key}, {plays}, max(COALESCE(s.ended_at, s.started_at))
            FROM listening_sessions s JOIN music_tracks t ON t.id = s.item_id
           WHERE s.user_id = $1 AND s.media_kind = 'music' AND {key} IS NOT NULL AND {}
           GROUP BY {key}
+          {having}
           ORDER BY {order}, {key}
           LIMIT $4",
         music()

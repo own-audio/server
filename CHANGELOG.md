@@ -7,6 +7,35 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+Migration 0141 (`listening_sessions.device_id`, nullable, nothing rewritten).
+
+### Changed
+
+- Play counts mean plays: `GET /api/v2/me/played` (`play_count`, and `order=most`), the `plays` of
+  `GET /api/v2/me/stats` and `GET /api/v2/family/stats`, and Subsonic's `getAlbumList&type=frequent`
+  count a session as a play when it ran to the end or was heard for half its length or four
+  minutes (Last.fm's rule). Skips, samples and pauses are no longer plays, and `order=most` leaves
+  out what was only ever skipped. Time listened still counts everything heard. v1's `sessions`
+  are unchanged.
+- Listening derived from progress saves is one session while the saves follow each other, not one
+  per save: an hour of a book saved every 30 seconds was 120 "plays".
+
+### Fixed
+
+- Listening in apps that only save progress — own.audio Books and Podcasts on iPhone and Android —
+  reaches `/me/stats`, the year in review and the family's statistics. `PUT /api/v2/me/progress`
+  and the `progress` changes of `POST /api/v2/sync/push` derived nothing; now they count what the
+  device heard since its previous save (a seek is not listening; offline changes count at the time
+  they happened). A translation's progress still counts nothing.
+- Explicit plays no longer switch off another app's listening. Derived listening was skipped for
+  anyone who had reported a play from any app in the last seven days, so own.audio Music's plays
+  hid everything own.audio Books heard. Now only the same device reporting the same kind (music,
+  books, podcasts) does, and a reported play replaces the derived spans of its device it overlaps
+  (a client that saves progress and reports plays, like the Mac, the TV and the console, is never
+  counted twice).
+- A Subsonic scrobble of a podcast episode is recorded under its show, like every other episode
+  play.
+
 ## [1.0.13-beta.1] - 2026-12-06
 
 Contract revision 30. API v2 revision 23. A beta: test it before you rely on it. Console

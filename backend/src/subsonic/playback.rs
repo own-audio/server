@@ -376,6 +376,8 @@ pub async fn scrobble(
             None,
             duration,
             "subsonic",
+            None,
+            None,
         )
         .await;
     }
@@ -760,10 +762,12 @@ async fn scrobble_episode(
             state.db(),
             auth.user_id,
             crate::db::access::PODCAST,
-            episode_id,
-            None,
+            episode.feed_id,
+            Some(episode_id),
             duration,
             "subsonic",
+            None,
+            None,
         )
         .await;
     }

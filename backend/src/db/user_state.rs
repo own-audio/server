@@ -570,6 +570,21 @@ pub async fn put_device_position(
     Ok(())
 }
 
+/// Where one device last was on an item: (position, when).
+pub async fn device_position(pool: &PgPool, user_id: Uuid, kind: Kind, id: Uuid, device_id: Uuid) -> anyhow::Result<Option<(i64, DateTime<Utc>)>> {
+    sqlx::query_as(
+        "SELECT position_ms, at FROM progress_devices
+          WHERE user_id = $1 AND item_kind = $2 AND item_id = $3 AND device_id = $4",
+    )
+    .bind(user_id)
+    .bind(kind.as_str())
+    .bind(id)
+    .bind(device_id)
+    .fetch_optional(pool)
+    .await
+    .context("db: device position")
+}
+
 pub async fn device_positions(pool: &PgPool, user_id: Uuid, kind: Kind, id: Uuid) -> anyhow::Result<Vec<DevicePosition>> {
     sqlx::query_as(
         "SELECT device_id, device_name, device_kind, position_ms, finished, at FROM progress_devices

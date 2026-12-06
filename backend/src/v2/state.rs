@@ -616,12 +616,18 @@ async fn apply_progress(
         (pos.max(0), None)
     };
     let (device_name, device_kind) = session_device(state, auth).await?;
+    let device = device_id(auth);
+    let baseline = listening_baseline(
+        user_state::device_position(state.db(), family.user_id, k, id, device).await?,
+        user_state::get_progress(state.db(), family.user_id, k, id).await?.map(|p| (p.position_ms, p.updated_at)),
+        at,
+    );
     user_state::put_device_position(
         state.db(),
         family.user_id,
         k,
         id,
-        device_id(auth),
+        device,
         device_name.as_deref(),
         &device_kind,
         position_ms,
@@ -630,7 +636,109 @@ async fn apply_progress(
     )
     .await?;
     let (now, applied) = user_state::put_progress(state.db(), family.user_id, k, id, position_ms, body.finished, at, file).await?;
+    if let Some(base) = baseline {
+        // Statistics never fail a save.
+        if let Err(e) = derive_listening(state, family.user_id, k, id, file.map(|f| f.0), base, position_ms, at, &device_kind, device).await {
+            tracing::warn!(user = %family.user_id, item = %id, "listening from progress not recorded: {e:#}");
+        }
+    }
     Ok(ProgressAnswer { progress: progress(k, now), applied })
+}
+
+/// A position is believed to have been listened to only if it moved no faster
+/// than this between two saves; faster, it was a seek.
+const MAX_LISTENING_SPEED: f64 = 4.0;
+/// Clock differences between devices, and a save's own lag.
+const LISTENING_SLACK_MS: f64 = 30_000.0;
+
+/// Where the listening a save stands for began.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Baseline {
+    position_ms: i64,
+    /// When that position was saved; `None` for a first listen.
+    at: Option<DateTime<Utc>>,
+    /// The position is this device's own previous save, so a derived session
+    /// ending there continues.
+    own: bool,
+}
+
+/// What a save at `at` is measured from: this device's previous save — unless
+/// another device moved the item between it and this one (the shared progress
+/// is newer than it and older than this save), then the shared position. A
+/// device new to the item starts from the shared position, or from the start
+/// of an item nobody has begun. `None`: nothing reliable to measure from (an
+/// offline save older than progress written elsewhere, by a device new to the item).
+fn listening_baseline(
+    own: Option<(i64, DateTime<Utc>)>,
+    shared: Option<(i64, DateTime<Utc>)>,
+    at: DateTime<Utc>,
+) -> Option<Baseline> {
+    match (own, shared) {
+        (_, Some((pos, when))) if when < at && own.is_none_or(|(_, mine)| when > mine) => {
+            Some(Baseline { position_ms: pos, at: Some(when), own: false })
+        }
+        (Some((pos, when)), _) => Some(Baseline { position_ms: pos, at: Some(when), own: true }),
+        (None, Some(_)) => None,
+        (None, None) => Some(Baseline { position_ms: 0, at: None, own: false }),
+    }
+}
+
+/// How many seconds of listening a save stands for, or `None` for a save that
+/// is no newer than its baseline, went backwards, or moved too fast to be heard.
+fn listened_secs(base: Baseline, position_ms: i64, at: DateTime<Utc>) -> Option<f64> {
+    let moved = position_ms - base.position_ms;
+    if moved <= 0 {
+        return None;
+    }
+    if let Some(from) = base.at {
+        let elapsed = (at - from).num_milliseconds();
+        if elapsed <= 0 || moved as f64 > elapsed as f64 * MAX_LISTENING_SPEED + LISTENING_SLACK_MS {
+            return None;
+        }
+    }
+    Some(moved as f64 / 1000.0)
+}
+
+/// The statistics' side of a progress save: the span between the baseline and
+/// this save, as a derived listening session (`db::stats::record_derived`).
+/// What an edition keeps progress for (a translation) never comes here.
+#[allow(clippy::too_many_arguments)]
+async fn derive_listening(
+    state: &AppState,
+    user_id: Uuid,
+    k: Kind,
+    id: Uuid,
+    file_id: Option<Uuid>,
+    base: Baseline,
+    position_ms: i64,
+    at: DateTime<Utc>,
+    device_kind: &str,
+    device: Uuid,
+) -> anyhow::Result<()> {
+    let Some(listened_secs) = listened_secs(base, position_ms, at) else { return Ok(()) };
+    let (media_kind, item_id, part_id) = match k {
+        Kind::Track => (db::access::MUSIC, id, None),
+        Kind::Book => (db::access::AUDIOBOOK, id, file_id),
+        _ => match db::playback::episode_feed_id(state.db(), id).await? {
+            Some(feed) => (db::access::PODCAST, feed, Some(id)),
+            None => return Ok(()),
+        },
+    };
+    db::stats::record_derived(
+        state.db(),
+        &db::stats::DerivedSpan {
+            user_id,
+            media_kind,
+            item_id,
+            part_id,
+            listened_secs,
+            ended_at: at,
+            device_kind,
+            device_id: Some(device),
+            continues: if base.own { base.at } else { None },
+        },
+    )
+    .await
 }
 
 /// The calling device's name and kind, from the session it signed in with; `other` for a
@@ -726,7 +834,7 @@ fn result(client_id: &str, outcome: Result<&str, Problem>) -> ItemResult {
     }
 }
 
-async fn apply_play(state: &AppState, family: &FamilyContext, play: &Play) -> Result<&'static str, Problem> {
+async fn apply_play(state: &AppState, family: &FamilyContext, auth: &AuthUser, play: &Play) -> Result<&'static str, Problem> {
     let k = kind(&play.kind, Kind::has_progress, "plays")?;
     if play.client_id.trim().is_empty() || play.client_id.len() > 200 {
         return Err(Problem::bad_request("invalid_body", "client_id is 1 to 200 characters"));
@@ -759,6 +867,7 @@ async fn apply_play(state: &AppState, family: &FamilyContext, play: &Play) -> Re
         client_session_id: Some(play.client_id.clone()),
         // The column takes only these (migration 0068); anything else is no reason.
         ended_reason: play.ended_reason.as_deref().map(str::trim).filter(|r| matches!(*r, "completed" | "skipped" | "stopped" | "replaced")).map(str::to_string),
+        device_id: Some(device_id(auth)),
     };
     let new = db::stats::record_sessions(state.db(), family.user_id, std::slice::from_ref(&session)).await?;
     Ok(if new == 0 { "duplicate" } else { "ok" })
@@ -770,13 +879,13 @@ async fn apply_play(state: &AppState, family: &FamilyContext, play: &Play) -> Re
     request_body = PlaysRequest,
     responses((status = 200, description = "One result per play, in order", body = Vec<ItemResult>),
         (status = 400, description = "More than 500 plays", body = crate::v2::problem::ProblemBody)))]
-pub async fn post_plays(family: FamilyContext, State(state): State<AppState>, Json(body): Json<PlaysRequest>) -> Result<Json<Vec<ItemResult>>, Problem> {
+pub async fn post_plays(auth: AuthUser, family: FamilyContext, State(state): State<AppState>, Json(body): Json<PlaysRequest>) -> Result<Json<Vec<ItemResult>>, Problem> {
     if body.plays.len() > 500 {
         return Err(Problem::bad_request("too_many", "at most 500 plays at a time"));
     }
     let mut out = Vec::with_capacity(body.plays.len());
     for play in &body.plays {
-        out.push(result(&play.client_id, apply_play(&state, &family, play).await));
+        out.push(result(&play.client_id, apply_play(&state, &family, &auth, play).await));
     }
     Ok(Json(out))
 }
@@ -1030,7 +1139,7 @@ pub async fn push(auth: AuthUser, family: FamilyContext, State(state): State<App
                         device_kind: c.device_kind.clone(),
                         ended_reason: c.ended_reason.clone(),
                     };
-                    apply_play(&state, &family, &play).await
+                    apply_play(&state, &family, &auth, &play).await
                 }
                 _ => Err(Problem::bad_request("invalid_body", "play needs started_at, ended_at and listened_ms")),
             },
@@ -1059,6 +1168,119 @@ mod tests {
             progress_kinds("episode,translation,translation", &["translation"]).unwrap(),
             (vec![Kind::Episode], vec!["translation"])
         );
+    }
+
+    fn t(secs: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(1_800_000_000 + secs, 0).unwrap()
+    }
+
+    #[test]
+    fn a_save_is_measured_from_the_right_place() {
+        let own = Some((10_000, t(0)));
+        // This device's previous save, when nobody moved the item since.
+        assert_eq!(listening_baseline(own, Some((10_000, t(0))), t(30)), Some(Baseline { position_ms: 10_000, at: Some(t(0)), own: true }));
+        // Another device moved it in between: from there, and no session to continue.
+        assert_eq!(listening_baseline(own, Some((50_000, t(20))), t(30)), Some(Baseline { position_ms: 50_000, at: Some(t(20)), own: false }));
+        // An offline save older than the other device's: from this device's own previous one.
+        assert_eq!(listening_baseline(own, Some((50_000, t(90))), t(30)), Some(Baseline { position_ms: 10_000, at: Some(t(0)), own: true }));
+        // A device new to the item starts where the item is; at an item nobody began, from zero.
+        assert_eq!(listening_baseline(None, Some((50_000, t(20))), t(30)), Some(Baseline { position_ms: 50_000, at: Some(t(20)), own: false }));
+        assert_eq!(listening_baseline(None, None, t(30)), Some(Baseline { position_ms: 0, at: None, own: false }));
+        // ...unless its save is older than what is stored: nothing reliable to measure from.
+        assert_eq!(listening_baseline(None, Some((50_000, t(90))), t(30)), None);
+    }
+
+    #[test]
+    fn only_believable_movement_is_listening() {
+        let base = Baseline { position_ms: 10_000, at: Some(t(0)), own: true };
+        assert_eq!(listened_secs(base, 40_000, t(30)), Some(30.0));
+        // Up to four times the clock (fast playback), with some slack.
+        assert_eq!(listened_secs(base, 130_000, t(30)), Some(120.0));
+        assert_eq!(listened_secs(base, 10_000 + 4 * 30_000 + 30_001, t(30)), None, "a seek forward");
+        assert_eq!(listened_secs(base, 5_000, t(30)), None, "back");
+        assert_eq!(listened_secs(base, 10_000, t(30)), None, "no move");
+        assert_eq!(listened_secs(base, 40_000, t(0)), None, "not later");
+        // From the start of an item nobody began, there is no clock to check against.
+        assert_eq!(listened_secs(Baseline { position_ms: 0, at: None, own: false }, 600_000, t(30)), Some(600.0));
+    }
+
+    /// The book apps only save progress: their listening reaches the statistics, beside the music
+    /// app's reported plays on the same phone, and a seek is not listening.
+    #[tokio::test]
+    async fn book_progress_through_v2_is_listening() {
+        let Some(db) = crate::db::stats::tests::TestDb::create().await else { return };
+        let media = tempfile::tempdir().unwrap();
+        let state = db.state(media.path()).await;
+        let object: Uuid = sqlx::query_scalar("INSERT INTO media_objects (bucket, object_key, content_type) VALUES ('b', 'k', 'audio/mpeg') RETURNING id")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        let book: Uuid = sqlx::query_scalar("INSERT INTO audiobook_books (user_id, title) VALUES ($1, 'B') RETURNING id")
+            .bind(db.user)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        for position in [1, 2] {
+            sqlx::query("INSERT INTO audiobook_files (book_id, position, duration_secs, audio_object_id) VALUES ($1, $2, 60, $3)")
+                .bind(book)
+                .bind(position)
+                .bind(object)
+                .execute(&db.pool)
+                .await
+                .unwrap();
+        }
+        let family = FamilyContext {
+            user_id: db.user,
+            family_id: db.family,
+            family_role: "family_admin".into(),
+            is_global_admin: false,
+            can_upload: true,
+            can_generate: false,
+        };
+        let device = |id: Uuid| AuthUser { user_id: db.user, session_id: id, role: "user".into(), chain_id: None, scopes: None };
+        let (phone, tablet) = (device(Uuid::new_v4()), device(Uuid::new_v4()));
+        // The music app on the phone reports plays.
+        db::stats::record_sessions(
+            &db.pool,
+            db.user,
+            &[db::stats::SessionInput {
+                media_kind: "music".into(),
+                item_id: Uuid::new_v4(),
+                part_id: None,
+                started_at: Utc::now() - chrono::Duration::hours(3),
+                ended_at: Utc::now() - chrono::Duration::hours(3),
+                seconds_listened: 200,
+                playback_speed: None,
+                device_kind: "other".into(),
+                client_session_id: Some("m1".into()),
+                ended_reason: Some("completed".into()),
+                device_id: Some(device_id(&phone)),
+            }],
+        )
+        .await
+        .unwrap();
+
+        let start = Utc::now() - chrono::Duration::hours(1);
+        let save = |position_s: i64, at_s: i64| ProgressRequest {
+            position_ms: Some(position_s * 1000),
+            file_id: None,
+            file_position_ms: None,
+            finished: false,
+            at: Some(start + chrono::Duration::seconds(at_s)),
+        };
+        // 30 s at a time across the first file's end, then a seek, then on.
+        for (pos, at) in [(30, 0), (60, 30), (90, 60), (120, 90), (5000, 100), (5030, 130)] {
+            apply_progress(&state, &family, &phone, "book", book, &save(pos, at)).await.unwrap();
+        }
+        // The tablet picks the book up where the phone left it.
+        apply_progress(&state, &family, &tablet, "book", book, &save(5060, 400)).await.unwrap();
+        // Long ago, offline, before any of that: older than what is stored, nothing to measure from.
+        apply_progress(&state, &family, &device(Uuid::new_v4()), "book", book, &save(100, -600)).await.unwrap();
+
+        let sessions = db.sessions(book).await;
+        // One session of two minutes, the 30 s after the seek, and the tablet's 30 s.
+        assert_eq!(sessions, vec![("derived".into(), 120), ("derived".into(), 30), ("derived".into(), 30)]);
+        db.drop_db().await;
     }
 
     #[test]

@@ -368,6 +368,7 @@ async fn report_sessions(
             device_kind: normalize_device_kind(s.device_kind.as_deref()),
             client_session_id: s.client_session_id.clone(),
             ended_reason: normalize_ended_reason(s.ended_reason.as_deref()),
+            device_id: Some(crate::v2::state::device_id(&auth)),
         });
     }
 
@@ -440,11 +441,11 @@ async fn upsert_episode_progress(
 ) -> Result<Json<ProgressResponse>, AuthError> {
     // Capture the previous position first: the jump between saves is what
     // becomes a derived listening session.
-    let previous = db::playback::get_podcast_progress(state.db(), auth.user_id, episode_id)
+    let (previous, continues) = db::playback::get_podcast_progress(state.db(), auth.user_id, episode_id)
         .await
         .map_err(AuthError::Internal)?
-        .map(|p| p.position_secs)
-        .unwrap_or(0.0);
+        .map(|p| (p.position_secs, Some(p.updated_at)))
+        .unwrap_or((0.0, None));
 
     let progress = db::playback::upsert_podcast_progress(
         state.db(),
@@ -468,6 +469,8 @@ async fn upsert_episode_progress(
             Some(episode_id),
             body.position_secs - previous,
             &normalize_device_kind(body.device_kind.as_deref()),
+            Some(crate::v2::state::device_id(&auth)),
+            continues,
         )
         .await;
     }
@@ -571,12 +574,12 @@ async fn upsert_book_progress(
         .file_id
         .ok_or_else(|| AuthError::Internal(anyhow::anyhow!("file_id required for audiobook progress")))?;
 
-    let previous = db::playback::get_audiobook_progress(state.db(), auth.user_id, book_id)
+    let (previous, continues) = db::playback::get_audiobook_progress(state.db(), auth.user_id, book_id)
         .await
         .map_err(AuthError::Internal)?
         .filter(|p| p.file_id == file_id)
-        .map(|p| p.position_secs)
-        .unwrap_or(0.0);
+        .map(|p| (p.position_secs, Some(p.updated_at)))
+        .unwrap_or((0.0, None));
 
     let progress = db::playback::upsert_audiobook_progress(
         state.db(),
@@ -597,6 +600,8 @@ async fn upsert_book_progress(
         Some(file_id),
         body.position_secs - previous,
         &normalize_device_kind(body.device_kind.as_deref()),
+        Some(crate::v2::state::device_id(&auth)),
+        continues,
     )
     .await;
 

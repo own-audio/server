@@ -3278,11 +3278,11 @@ async fn upsert_track_progress(
     Path(id): Path<Uuid>,
     Json(body): Json<UpsertProgressRequest>,
 ) -> Result<Json<ProgressResponse>, AuthError> {
-    let previous = db::music::get_track_progress(state.db(), auth.user_id, id)
+    let (previous, continues) = db::music::get_track_progress(state.db(), auth.user_id, id)
         .await
         .map_err(AuthError::Internal)?
-        .map(|p| p.position_secs)
-        .unwrap_or(0.0);
+        .map(|p| (p.position_secs, Some(p.updated_at)))
+        .unwrap_or((0.0, None));
 
     let progress = db::music::upsert_track_progress(
         state.db(),
@@ -3302,6 +3302,8 @@ async fn upsert_track_progress(
         None,
         body.position_secs - previous,
         "other",
+        Some(crate::v2::state::device_id(&auth)),
+        continues,
     )
     .await;
 

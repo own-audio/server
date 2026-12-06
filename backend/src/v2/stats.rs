@@ -3,8 +3,10 @@
 //! range, grouped by day, week or month; the plays they recorded, page by page; and the
 //! household's figures for its admins, of the members who share them.
 //!
-//! Read from the plays themselves (`listening_sessions`, what `POST /me/plays` records), as v1
-//! does: the hourly rollup counts UTC days, and a listener's day starts at their own midnight.
+//! Read from the plays themselves (`listening_sessions`, what `POST /me/plays` records and what
+//! progress saves stand for), as v1 does: the hourly rollup counts UTC days, and a listener's day
+//! starts at their own midnight. Time listened counts everything heard; `plays` counts only the
+//! sessions that are a play (`db::stats::counts_as_play`), not skips and pauses.
 //! Listening history is personal: a member's figures reach the household's admins only when the
 //! member shares them (`stats_visible_to_admin` in `/me/settings`), or when an admin turns that on
 //! for an account they manage (v1's rule, decision D2 of the family plan).
@@ -139,6 +141,8 @@ pub struct Stats {
     pub from: DateTime<Utc>,
     pub to: DateTime<Utc>,
     pub group: String,
+    // Everything heard, skips and pauses included; `plays` only what counts as a play (the
+    // module's doc). Kept out of the OpenAPI text, which would need a v2 revision.
     pub listened_ms: i64,
     pub plays: i64,
     pub by_kind: Vec<KindTotal>,
