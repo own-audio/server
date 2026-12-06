@@ -213,7 +213,7 @@ async fn complete(
     Json(body): Json<CompleteRequest>,
 ) -> Result<(StatusCode, Json<CompleteResponse>), AuthError> {
     family.require_can_upload()?;
-    require_own_key(&family, &body.object_key)?;
+    let declared = require_own_upload(&state, &family, &body.object_key).await?;
 
     let (size_bytes, content_type) = state
         .storage()
@@ -225,10 +225,6 @@ async fn complete(
         })?;
     // The presigned PUT cannot cap what was sent; the cap holds here, and an
     // object over it is removed rather than registered.
-    let declared = crate::db::uploads::take_intent(state.db(), &body.object_key)
-        .await
-        .map_err(AuthError::Internal)?
-        .flatten();
     let too_big = size_bytes > MAX_UPLOAD_BYTES || declared.is_some_and(|d| size_bytes > d.saturating_add(d / 100));
     if too_big {
         let _ = state.storage().delete(&body.object_key).await;
@@ -260,19 +256,24 @@ async fn complete(
     ))
 }
 
-/// Reject a key outside the caller's family prefix.
+/// Reject a key the caller was not handed by `presign`, and answer the size they declared.
 ///
-/// Keys are minted server-side, so a mismatch means the client made one up —
-/// answer with the generic not-found error rather than explaining the prefix
-/// scheme back to whoever is probing. Note `AuthError::NotFound` renders as
-/// 401 across this API, not 404.
-pub fn require_own_key(family: &FamilyContext, object_key: &str) -> Result<(), AuthError> {
-    let prefix = crate::storage::family_key(family.family_id, "");
-    if object_key.starts_with(&prefix) {
-        Ok(())
-    } else {
-        Err(AuthError::NotFound)
+/// Only a presigned upload of the caller's own may become an item, be completed, or be
+/// removed for being too large: a key that is merely inside the household's storage could be
+/// another member's private file (an older upload's key is guessable — `music/<user>/<file
+/// name>`), and attaching it would hand them its audio. Keys are minted server-side, so a
+/// mismatch means the client made one up — answer with the generic not-found error rather
+/// than explaining the scheme back to whoever is probing. Note `AuthError::NotFound` renders
+/// as 401 across this API, not 404.
+pub async fn require_own_upload(state: &AppState, family: &FamilyContext, object_key: &str) -> Result<Option<i64>, AuthError> {
+    let prefix = crate::storage::family_key(family.family_id, "uploads/");
+    if !object_key.starts_with(&prefix) {
+        return Err(AuthError::NotFound);
     }
+    crate::db::uploads::own_intent(state.db(), object_key, family.user_id)
+        .await
+        .map_err(AuthError::Internal)?
+        .ok_or(AuthError::NotFound)
 }
 
 /// A file put under a presigned upload, checked the way `complete` checks it and registered
@@ -286,17 +287,13 @@ pub struct Adopted {
 }
 
 pub async fn adopt(state: &AppState, family: &FamilyContext, object_key: &str) -> Result<Adopted, AuthError> {
-    require_own_key(family, object_key)?;
+    let declared = require_own_upload(state, family, object_key).await?;
     let (size_bytes, content_type) = state
         .storage()
         .head_object(object_key)
         .await
         .map_err(AuthError::Internal)?
         .ok_or_else(|| AuthError::BadRequest("no object was uploaded under that key".to_string()))?;
-    let declared = crate::db::uploads::take_intent(state.db(), object_key)
-        .await
-        .map_err(AuthError::Internal)?
-        .flatten();
     if size_bytes > MAX_UPLOAD_BYTES || declared.is_some_and(|d| size_bytes > d.saturating_add(d / 100)) {
         let _ = state.storage().delete(object_key).await;
         return Err(AuthError::BadRequest(format!("the uploaded object is larger than allowed ({size_bytes} bytes)")));

@@ -590,7 +590,7 @@ pub(crate) async fn create_book_from_uploads(
     // 30-chapter book.
     let mut files: Vec<(FromUploadsFile, Option<String>)> = body.files.into_iter().zip(kept_names).collect();
     for (file, _) in &files {
-        crate::uploads::require_own_key(&family, &file.object_key)?;
+        crate::uploads::require_own_upload(&state, &family, &file.object_key).await?;
     }
     files.sort_by(|(a, _), (b, _)| {
         sort_path(&a.relative_path, &a.object_key).cmp(&sort_path(&b.relative_path, &b.object_key))
@@ -654,7 +654,7 @@ pub(crate) async fn create_book_from_uploads(
     }
 
     if let Some(cover_key) = body.cover_object_key.as_deref() {
-        crate::uploads::require_own_key(&family, cover_key)?;
+        crate::uploads::require_own_upload(&state, &family, cover_key).await?;
         let media_id = register_uploaded_object(&state, &mut tx, cover_key).await?;
         sqlx::query(
             "UPDATE audiobook_books
@@ -751,7 +751,7 @@ pub(crate) async fn append_files(
     }
     let mut incoming = Vec::with_capacity(files.len());
     for file in files {
-        crate::uploads::require_own_key(family, &file.object_key)?;
+        crate::uploads::require_own_upload(state, family, &file.object_key).await?;
         let raw = file.relative_path.as_deref().ok_or_else(|| {
             AuthError::BadRequest("every file needs a relative_path".to_string())
         })?;

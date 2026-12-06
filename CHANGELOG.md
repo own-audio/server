@@ -36,6 +36,20 @@ Migration 0141 (`listening_sessions.device_id`, nullable, nothing rewritten).
 - A Subsonic scrobble of a podcast episode is recorded under its show, like every other episode
   play.
 
+### Security
+
+- An uploaded file becomes an item only for whoever uploaded it. `POST /api/v1/music/tracks/from-upload`,
+  `POST /api/v1/uploads/complete`, the audiobook and companion-file creates and every v2 create
+  that takes an `upload_id` checked only that the key was inside the household's storage: a member allowed to upload who guessed another member's key (an older upload's is
+  `music/<user>/<file name>`) made a track of it and played their private audio, and `complete`
+  could remove another member's file as too large. Now the key must be one `presign` handed to the
+  caller; anything else gets the same answer as an unknown upload. The upload's record is kept once it
+  completes, as the proof of whose it is.
+- Subsonic `updatePlaylist` changes only the caller's own playlists: a member could rename another
+  member's playlist shared with the household, add to it and remove its entries by index, the
+  owner's private songs included. `createPlaylist` and `updatePlaylist` leave out songs the caller
+  can't see, so a playlist no longer tells whether someone else's track exists, or its length.
+
 ## [1.0.13-beta.1] - 2026-12-06
 
 Contract revision 30. API v2 revision 23. A beta: test it before you rely on it. Console

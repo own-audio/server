@@ -63,7 +63,7 @@ pub async fn create(
     Json(body): Json<NewCompanion>,
 ) -> Result<(StatusCode, Json<CompanionResponse>), AuthError> {
     family.require_can_upload()?;
-    crate::uploads::require_own_key(&family, &body.object_key)?;
+    crate::uploads::require_own_upload(&state, &family, &body.object_key).await?;
     let path = paths::normalize(&body.path, Kind::CompanionFile).map_err(AuthError::BadRequest)?;
     if !paths::is_companion(&path) {
         return Err(AuthError::BadRequest(format!(

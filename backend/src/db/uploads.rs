@@ -25,14 +25,17 @@ pub async fn insert_intent(
     Ok(())
 }
 
-/// The declared size, if the intent exists; removes it either way, since the
-/// upload is complete.
-pub async fn take_intent(pool: &PgPool, object_key: &str) -> anyhow::Result<Option<Option<i64>>> {
-    sqlx::query_scalar("DELETE FROM upload_intents WHERE object_key = $1 RETURNING declared_size")
+/// The declared size of `user_id`'s upload under `object_key`: `None` when that key was not
+/// handed to this user by a presign, so it is someone else's (or nobody's) to attach. The
+/// intent is kept once the upload completes: it is the record of whose upload the key is, and
+/// the sweep only removes intents whose object never became a media object.
+pub async fn own_intent(pool: &PgPool, object_key: &str, user_id: Uuid) -> anyhow::Result<Option<Option<i64>>> {
+    sqlx::query_scalar("SELECT declared_size FROM upload_intents WHERE object_key = $1 AND user_id = $2")
         .bind(object_key)
+        .bind(user_id)
         .fetch_optional(pool)
         .await
-        .context("db: take upload intent")
+        .context("db: own upload intent")
 }
 
 /// Intents older than `older_than_hours` whose object was never completed.

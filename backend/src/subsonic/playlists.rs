@@ -176,7 +176,7 @@ pub async fn create_playlist(
 
     for song_id in &params.song_id {
         if let Ok(track_id) = song_id.parse::<Uuid>() {
-            let _ = db::music::add_track_to_playlist(state.db(), playlist.id, track_id).await;
+            add_visible_track(&state, &auth, playlist.id, track_id).await;
         }
     }
 
@@ -221,6 +221,12 @@ pub async fn update_playlist(
         Ok(None) => return err(&auth, SubsonicErrorCode::NotFound),
         Err(_) => return err(&auth, SubsonicErrorCode::Generic),
     };
+    // A playlist shared with the household is seen by every member but changed by its owner
+    // only, as on the REST routes: removal goes by index over every entry, the owner's private
+    // songs included.
+    if playlist.user_id != auth.user_id {
+        return err(&auth, SubsonicErrorCode::NotAuthorized);
+    }
 
     if params.name.is_some() || params.comment.is_some() {
         let name = params.name.as_deref().unwrap_or(&playlist.name);
@@ -235,7 +241,7 @@ pub async fn update_playlist(
 
     for song_id in &params.song_id_to_add {
         if let Ok(track_id) = song_id.parse::<Uuid>() {
-            let _ = db::music::add_track_to_playlist(state.db(), playlist_id, track_id).await;
+            add_visible_track(&state, &auth, playlist_id, track_id).await;
         }
     }
 
@@ -268,5 +274,13 @@ pub async fn delete_playlist(
         Err(crate::auth::error::AuthError::ItemNotFound) => err(&auth, SubsonicErrorCode::NotFound),
         Err(crate::auth::error::AuthError::Forbidden) => err(&auth, SubsonicErrorCode::NotAuthorized),
         Err(_) => err(&auth, SubsonicErrorCode::Generic),
+    }
+}
+
+/// Adds a song the caller can see; any other id is left out, as `POST /playlists/{id}/entries`
+/// does, so a playlist can't be used to learn whether someone else's track exists, or its length.
+async fn add_visible_track(state: &AppState, auth: &SubsonicAuthUser, playlist_id: Uuid, track_id: Uuid) {
+    if let Ok(Some(_)) = db::music::find_track(state.db(), track_id, auth.viewer()).await {
+        let _ = db::music::add_track_to_playlist(state.db(), playlist_id, track_id).await;
     }
 }

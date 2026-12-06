@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 import uuid
 
+import urllib.parse
+
 from core import Ctx
 
 NAME = "families"
@@ -170,6 +172,7 @@ def run(ctx: Ctx) -> None:
     back = call("PUT", f"/api/v1/music/tracks/{tid}/visibility", owner_tok, {"visibility": "private"})
     check("visibility flips back to private", back["visibility"] == "private", back["visibility"])
     check("adult loses access again", not _has(call("GET", "/api/v1/music/tracks", adult_tok), "id", tid))
+    _uploads_are_the_uploaders(ctx, owner_id, owner_tok, adult_tok, tid)
 
     ctx.log("\n[leaving the family]")
     call("PUT", f"/api/v1/music/tracks/{tid}/visibility", owner_tok, {"visibility": "family"})
@@ -221,3 +224,62 @@ def run(ctx: Ctx) -> None:
           not _has(call("GET", "/api/v1/music/tracks", adult_tok), "id", tid))
     owner_track = call("GET", f"/api/v1/music/tracks/{tid}", owner_tok)
     check("owner keeps it, now private", owner_track["visibility"] == "private", owner_track["visibility"])
+
+
+def _uploads_are_the_uploaders(ctx: Ctx, owner_id: str, owner_tok: str, adult_tok: str, private_tid: str) -> None:
+    """A file only becomes an item for whoever uploaded it. A key inside the household's storage
+    used to be enough: a member who guessed another's (an older upload's key is
+    `music/<user>/<file name>`) made a track of it and played their private audio."""
+    call, check = ctx.call, ctx.check
+    ctx.log("\n[uploads are the uploader's]")
+    family = call("GET", "/api/v2/me", owner_tok)["family"]["id"]
+    audio = b"ID3" + b"\x00" * 2048
+    call("POST", "/api/v1/music/tracks/upload", owner_tok, multipart={
+        "title": f"Guessable {ctx.sfx}", "artist": "Owner", "visibility": "private",
+        "file": (f"guess-{ctx.sfx}.mp3", audio)})
+    guessed = f"f/{family}/music/{owner_id}/guess-{ctx.sfx}.mp3"
+    st, _h, _b = ctx.request("POST", "/api/v1/music/tracks/from-upload", adult_tok,
+                             {"object_key": guessed, "original_filename": "x.mp3"})
+    check("another member cannot make a track of a multipart upload's key", st in (401, 403, 404), str(st))
+
+    key = ctx.presign_upload(owner_tok, "music_track", f"mine-{ctx.sfx}.mp3")
+    refusals = {
+        "from-upload": ctx.request("POST", "/api/v1/music/tracks/from-upload", adult_tok, {"object_key": key, "original_filename": "x.mp3"})[0],
+        "complete": ctx.request("POST", "/api/v1/uploads/complete", adult_tok, {"object_key": key})[0],
+        "v2 tracks": ctx.request("POST", "/api/v2/tracks", adult_tok, {"upload_id": key, "filename": "x.mp3"})[0],
+        "audiobooks from-uploads": ctx.request("POST", "/api/v1/audiobooks/from-uploads", adult_tok,
+                                               {"title": f"Taken {ctx.sfx}", "files": [{"object_key": key, "relative_path": "01.mp3"}]})[0],
+        "companion": ctx.request("POST", "/api/v1/sync/files", adult_tok, {"object_key": key, "path": f"Music/x-{ctx.sfx}/cover.jpg"})[0],
+    }
+    check("another member's presigned upload is refused everywhere it could become theirs",
+          all(st in (401, 403, 404) for st in refusals.values()), str(refusals))
+    made = call("POST", "/api/v1/music/tracks/from-upload", owner_tok, {"object_key": key, "original_filename": f"mine-{ctx.sfx}.mp3"}, expect=(201,))
+    check("…and it is still the uploader's to make a track of", bool(made.get("id")))
+    completed = ctx.presign_upload(owner_tok, "music_track", f"done-{ctx.sfx}.mp3")
+    call("POST", "/api/v1/uploads/complete", owner_tok, {"object_key": completed}, expect=(201,))
+    st, _h, _b = ctx.request("POST", "/api/v1/music/tracks/from-upload", adult_tok, {"object_key": completed, "original_filename": "x.mp3"})
+    check("a completed upload is not another member's either", st in (401, 403, 404), str(st))
+    call("POST", "/api/v1/music/tracks/from-upload", owner_tok, {"object_key": completed, "original_filename": f"done-{ctx.sfx}.mp3"}, expect=(201,))
+    check("the uploader completes, then makes a track, as the web console does", True)
+
+    if not ctx.feature("subsonic"):
+        return
+    shared = call("POST", "/api/v2/playlists", owner_tok, {"name": f"Shared {ctx.sfx}", "visibility": "family", "track_ids": [made["id"]]})
+    key = call("GET", "/api/v1/users/me/subsonic-key", adult_tok)["api_key"]
+
+    def rest(view: str, **params) -> dict:
+        q = urllib.parse.urlencode({**params, "apiKey": key, "v": "1.16.1", "c": "families", "f": "json"}, doseq=True)
+        return call("GET", f"/rest/{view}.view?{q}")["subsonic-response"]
+    renamed = rest("updatePlaylist", playlistId=shared["id"], name="taken")
+    removed = rest("updatePlaylist", playlistId=shared["id"], songIndexToRemove=0)
+    after = call("GET", f"/api/v2/playlists/{shared['id']}", owner_tok)
+    check("Subsonic: a member cannot rename or empty another member's shared playlist",
+          renamed.get("status") == "failed" and removed.get("status") == "failed"
+          and after.get("name") == f"Shared {ctx.sfx}" and after.get("track_count") == 1,
+          f"{renamed.get('error')} {removed.get('error')} {after.get('name')} {after.get('track_count')}")
+    probe = rest("createPlaylist", name=f"Probe {ctx.sfx}", songId=private_tid)
+    count = (probe.get("playlist") or {}).get("songCount")
+    check("Subsonic: a song the caller cannot see is left out of a new playlist", count == 0, str(count))
+    if probe.get("playlist"):
+        rest("deletePlaylist", id=probe["playlist"]["id"])
+    call("DELETE", f"/api/v2/playlists/{shared['id']}", owner_tok)

@@ -1053,7 +1053,7 @@ pub(crate) async fn create_track_from_upload(
     Json(body): Json<FromUploadRequest>,
 ) -> Result<(StatusCode, Json<TrackWithPath>), AuthError> {
     family.require_can_upload()?;
-    crate::uploads::require_own_key(&family, &body.object_key)?;
+    crate::uploads::require_own_upload(&state, &family, &body.object_key).await?;
     let path = body
         .path
         .as_deref()
