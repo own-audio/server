@@ -27,6 +27,7 @@ import { bookAiVoiceLine, bookMachineTranslationLine, isAiVoiceBook, isMachineTr
 import { MoreMenuTrigger } from "../../components/library/BrowseControls";
 import { ClampedText } from "../../components/library/ClampedText";
 import AudienceList from "../../components/library/AudienceList";
+import GroupAccessDialog from "../../components/library/GroupAccessDialog";
 import EditBookSheet from "./EditBookSheet";
 import IdentifyBookSheet from "./IdentifyBookSheet";
 import { cn } from "../../lib/cn";
@@ -164,6 +165,7 @@ export default function BookDetail({ bookId }: { bookId: string }) {
   const { data: family } = useQuery({ queryKey: ["family"], queryFn: getFamily, retry: false });
 
   const [audienceOpen, setAudienceOpen] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [editingFileId, setEditingFileId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
 
@@ -293,7 +295,8 @@ export default function BookDetail({ bookId }: { bookId: string }) {
       icon: book.visibility === "family" ? <UserX className="h-4 w-4" /> : <Users className="h-4 w-4" />,
       active: book.visibility === "family",
       disabled: changeVisibility.isPending,
-      onSelect: () => changeVisibility.mutate(book.visibility === "family" ? "private" : "family"),
+      // An admin chooses who in the family; anyone else can only share with all of it.
+      onSelect: () => (isFamilyAdmin(family?.my_role) && book.visibility !== "family" ? setChoosing(true) : changeVisibility.mutate(book.visibility === "family" ? "private" : "family")),
     });
   // Reachable without owning the book: the edit sheet, where this list also lives, is the
   // owner's alone, so an admin administering someone else's shared book had no way in at all.
@@ -457,6 +460,20 @@ export default function BookDetail({ bookId }: { bookId: string }) {
           </DialogContent>
         )}
       </Dialog>
+      {choosing && book && (
+        <GroupAccessDialog
+          kind="audiobook"
+          sharedIds={[]}
+          privateIds={[bookId]}
+          share={async () => { await setBookVisibility(bookId, "family"); }}
+          title={book.title}
+          onClose={() => setChoosing(false)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["book", bookId] });
+            qc.invalidateQueries({ queryKey: ["books"] });
+          }}
+        />
+      )}
       {editing && <EditBookSheet bookId={bookId} onClose={() => setEditing(false)} />}
       {identifying && <IdentifyBookSheet book={book} onClose={() => setIdentifying(false)} />}
     </div>

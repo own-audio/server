@@ -6,6 +6,9 @@ import { runWithLimit } from "../../lib/uploadQueue";
 import { newTrashBatch } from "../../api/trash";
 import { undoTrash } from "../../lib/trash";
 import type { Visibility } from "../../api/types";
+import type { MediaKind } from "../../api/family";
+import { useMyPermissions } from "../../lib/permissions";
+import GroupAccessDialog from "./GroupAccessDialog";
 import { t as translate, useT } from "../../i18n";
 
 /**
@@ -32,6 +35,8 @@ export interface BatchTarget {
   label: string;
   /** False for family-shared items owned by someone else — those can't be changed. */
   isOwner: boolean;
+  /** Needed for `accessKind`: what is shared already and what the dialog has to share first. */
+  visibility?: Visibility;
   /** May go to the trash: yours, or shared with the family when you are its
    *  admin. Defaults to `isOwner`. */
   canDelete?: boolean;
@@ -45,6 +50,7 @@ export function BatchBar({
   onTrash,
   afterTrash,
   extraActions,
+  accessKind,
 }: {
   selected: BatchTarget[];
   onClear: () => void;
@@ -58,10 +64,15 @@ export function BatchBar({
   /** Refresh lists after the batch goes to the trash and after an Undo. */
   afterTrash?: () => void;
   extraActions?: React.ReactNode;
+  /** Set where items carry grants of their own (books, shows, songs): a family admin's Share
+   *  then asks who in the family, instead of sharing with all of it. */
+  accessKind?: MediaKind;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { t } = useT();
+  const { isFamilyAdmin } = useMyPermissions();
+  const [choosing, setChoosing] = useState(false);
 
   if (selected.length === 0) return null;
 
@@ -112,6 +123,17 @@ export function BatchBar({
 
   return (
     <>
+      {choosing && accessKind && onSetVisibility && (
+        <GroupAccessDialog
+          kind={accessKind}
+          sharedIds={selected.filter((s) => s.visibility === "family").map((s) => s.id)}
+          privateIds={owned.filter((s) => s.visibility !== "family").map((s) => s.id)}
+          share={async (ids) => { await Promise.all(ids.map((id) => onSetVisibility(id, "family"))); }}
+          title={t("library.batch.selected", { count: selected.length })}
+          onClose={() => setChoosing(false)}
+          onSaved={onClear}
+        />
+      )}
       <div className="sticky bottom-0 z-20 mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-3 py-2 shadow-pop">
         <span className="text-sm font-medium">
           {t("library.batch.selected", { count: selected.length })}
@@ -128,7 +150,7 @@ export function BatchBar({
                 icon={<Users className="h-4 w-4" />}
                 disabled={owned.length === 0 || !!busy}
                 loading={busy === "share"}
-                onClick={() => run("share", (item) => onSetVisibility(item.id, "family"), (n) => t("library.batch.shared", { count: n }))}
+                onClick={() => (accessKind && isFamilyAdmin ? setChoosing(true) : run("share", (item) => onSetVisibility(item.id, "family"), (n) => t("library.batch.shared", { count: n })))}
               >
                 {t("common.action.share")}
               </Button>

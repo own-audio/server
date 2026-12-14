@@ -7,6 +7,8 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+- Web: a family admin's Share now asks who in the family may listen, instead of sharing with everyone: on an album or artist, a book, a podcast, and for a selection of songs, books or podcasts. A fully shared album or artist gets "Who can hear this". It writes the existing per-member grants for every item; items added to an album or artist later follow each member's default. Members who are not admins share with the whole family as before.
+
 ## [1.0.13-beta.2] - 2026-12-06
 
 Contract revision 30. API v2 revision 23. A beta: test it before you rely on it. Migration 0141

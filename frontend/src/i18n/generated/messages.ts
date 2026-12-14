@@ -831,6 +831,14 @@ export interface MessageParams {
   "library.confirmTrash.failed": undefined;
   "library.confirmTrash.title": { "title": string | number };
   "library.filter": undefined;
+  "library.group.action": undefined;
+  "library.group.description": { "count": number };
+  "library.group.failed": undefined;
+  "library.group.nobody": undefined;
+  "library.group.none": undefined;
+  "library.group.saved": undefined;
+  "library.group.some": undefined;
+  "library.group.title": { "name": string | number };
   "library.show": undefined;
   "library.sort": undefined;
   "library.text.less": undefined;

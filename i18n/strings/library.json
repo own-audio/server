@@ -455,5 +455,93 @@
     "es": "Esto los quita de la biblioteca para todas las personas con quienes se comparten. No se puede deshacer.",
     "it": "Vengono rimossi dalla libreria per tutte le persone con cui sono condivisi. Non si può annullare.",
     "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.title": {
+    "en": "Who can hear {name}",
+    "cs": "Kdo smí poslouchat: {name}",
+    "sk": "Kto môže počúvať: {name}",
+    "hu": "Ki hallgathatja: {name}",
+    "de": "Wer {name} hören darf",
+    "fr": "Qui peut écouter {name}",
+    "es": "Quién puede escuchar {name}",
+    "it": "Chi può ascoltare {name}",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.description": {
+    "en": "{count, plural, one {Applies to this one item.} other {Applies to all {count, number} items in it.}} Anything added later follows each person's own default.",
+    "cs": "{count, plural, one {Platí pro tuto jednu položku.} few {Platí pro všechny {count, number} položky.} other {Platí pro všech {count, number} položek.}} Co se přidá později, se řídí výchozím nastavením každého člena.",
+    "sk": "{count, plural, one {Platí pre túto jednu položku.} few {Platí pre všetky {count, number} položky.} other {Platí pre všetkých {count, number} položiek.}} Čo sa pridá neskôr, riadi sa predvoleným nastavením každého člena.",
+    "hu": "{count, plural, one {Erre az egy elemre vonatkozik.} other {Mind a(z) {count, number} elemre vonatkozik.}} A később hozzáadottakra mindenki saját alapbeállítása érvényes.",
+    "de": "{count, plural, one {Gilt für dieses eine Element.} other {Gilt für alle {count, number} Elemente.}} Später Hinzugefügtes folgt der Standardeinstellung jeder Person.",
+    "fr": "{count, plural, one {S’applique à cet élément.} many {S’applique aux {count, number} éléments.} other {S’applique aux {count, number} éléments.}} Ce qui est ajouté plus tard suit le réglage par défaut de chaque personne.",
+    "es": "{count, plural, one {Se aplica a este elemento.} many {Se aplica a los {count, number} elementos.} other {Se aplica a los {count, number} elementos.}} Lo que se añada después sigue el ajuste predeterminado de cada persona.",
+    "it": "{count, plural, one {Vale per questo elemento.} many {Vale per tutti i {count, number} elementi.} other {Vale per tutti i {count, number} elementi.}} Ciò che viene aggiunto dopo segue l’impostazione predefinita di ciascuno.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.some": {
+    "en": "Some",
+    "cs": "Část",
+    "sk": "Časť",
+    "hu": "Néhány",
+    "de": "Teilweise",
+    "fr": "Une partie",
+    "es": "Algunos",
+    "it": "Alcuni",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.nobody": {
+    "en": "There are no other members to set this for.",
+    "cs": "Nejsou tu další členové, pro které by to šlo nastavit.",
+    "sk": "Nie sú tu ďalší členovia, pre ktorých by sa to dalo nastaviť.",
+    "hu": "Nincs más tag, akinek ez beállítható.",
+    "de": "Es gibt keine weiteren Mitglieder, für die sich das einstellen ließe.",
+    "fr": "Il n’y a pas d’autres membres pour qui le régler.",
+    "es": "No hay otros miembros para quienes ajustarlo.",
+    "it": "Non ci sono altri membri per cui impostarlo.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.failed": {
+    "en": "Could not change who can hear this.",
+    "cs": "Nepodařilo se změnit, kdo to smí poslouchat.",
+    "sk": "Nepodarilo sa zmeniť, kto to smie počúvať.",
+    "hu": "Nem sikerült módosítani, ki hallgathatja.",
+    "de": "Es konnte nicht geändert werden, wer das hören darf.",
+    "fr": "Impossible de modifier qui peut l’écouter.",
+    "es": "No se ha podido cambiar quién puede escucharlo.",
+    "it": "Impossibile cambiare chi può ascoltarlo.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.action": {
+    "en": "Who can hear this",
+    "cs": "Kdo to smí poslouchat",
+    "sk": "Kto to smie počúvať",
+    "hu": "Ki hallgathatja",
+    "de": "Wer das hören darf",
+    "fr": "Qui peut l’écouter",
+    "es": "Quién puede escucharlo",
+    "it": "Chi può ascoltarlo",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.saved": {
+    "en": "Saved.",
+    "cs": "Uloženo.",
+    "sk": "Uložené.",
+    "hu": "Mentve.",
+    "de": "Gespeichert.",
+    "fr": "Enregistré.",
+    "es": "Guardado.",
+    "it": "Salvato.",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
+  },
+  "library.group.none": {
+    "en": "Nobody",
+    "cs": "Nikdo",
+    "sk": "Nikto",
+    "hu": "Senki",
+    "de": "Niemand",
+    "fr": "Personne",
+    "es": "Nadie",
+    "it": "Nessuno",
+    "machine": ["sk", "hu", "de", "fr", "es", "it"]
   }
 }

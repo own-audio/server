@@ -11,6 +11,7 @@ import { usePlayerStore, type QueueSource } from "../../store/playerStore";
 import { albumKey } from "./albumKey";
 import VirtualRows from "../../components/library/VirtualRows";
 import EditAlbumDialog from "./EditAlbumDialog";
+import GroupAccessDialog from "../../components/library/GroupAccessDialog";
 import MergeAlbumsDialog from "./MergeAlbumsDialog";
 import ArtistAlbums from "./ArtistAlbums";
 import { albumsOf, artistAlbumKey } from "./albumGroups";
@@ -60,6 +61,7 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
   const [merging, setMerging] = useState<AlbumSummary[] | null>(null);
   const trackActions = useTrackActions();
   const [sharing, setSharing] = useState(false);
+  const [groupAccess, setGroupAccess] = useState(false);
   const setAddingToPlaylist = trackActions.setAddingToPlaylist;
   const picked = useSelection();
   const { isFamilyAdmin } = useMyPermissions();
@@ -245,6 +247,7 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
     actions.push({ key: "identify", label: t("music.action.identifyAll"), icon: <ScanSearch className="h-4 w-4" />, onSelect: () => setBatchIdentify(tracks.filter((tr) => tr.is_owner)) });
   // Reads the selection's current state so it offers the change that is actually available:
   // everything shared already only has "make private" left to do.
+  const isGroup = !isPlaylist && (selection.kind === "album" || selection.kind === "artist");
   if (!isPlaylist && ownedTracks.length > 0)
     actions.push({
       key: "share",
@@ -255,8 +258,15 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
           : t("music.action.shareWithFamily"),
       icon: allShared ? <UserX className="h-4 w-4" /> : <Users className="h-4 w-4" />,
       loading: sharing,
-      onSelect: () => void shareAll(allShared ? "private" : "family"),
+      // An admin chooses who in the family; anyone else can only share with all of it.
+      onSelect: () => (isFamilyAdmin && !allShared && isGroup ? setGroupAccess(true) : void shareAll(allShared ? "private" : "family")),
     });
+  // Only songs shared with the family can be restricted per person; private ones are nobody else's to hear.
+  const sharedIds = tracks.filter((tr) => tr.visibility === "family").map((tr) => tr.id);
+  const privateOwnIds = tracks.filter((tr) => tr.is_owner && tr.visibility === "private").map((tr) => tr.id);
+  // Not shared yet: the Share button above opens the same dialog, so this would be a second door to it.
+  if (isFamilyAdmin && isGroup && sharedIds.length > 0 && privateOwnIds.length === 0)
+    actions.push({ key: "access", label: t("library.group.action"), icon: <Users className="h-4 w-4" />, onSelect: () => setGroupAccess(true) });
   if (isPlaylist && playlist.data?.is_owner)
     actions.push({ key: "share", label: t("music.share.action"), icon: <Share2 className="h-4 w-4" />, onSelect: () => setSharingPlaylist(true) });
   if (features.track_chapters && albumSummary?.release_group_id)
@@ -393,7 +403,8 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
       <BatchBar
         selected={tracks
           .filter((tr) => picked.has(tr.id))
-          .map((tr) => ({ id: tr.id, label: tr.title, isOwner: tr.is_owner, canDelete: canDelete(tr, isFamilyAdmin) }))}
+          .map((tr) => ({ id: tr.id, label: tr.title, isOwner: tr.is_owner, visibility: tr.visibility, canDelete: canDelete(tr, isFamilyAdmin) }))}
+        accessKind="music"
         onClear={picked.clear}
         extraActions={
           <>
@@ -454,6 +465,17 @@ export default function MusicDetail({ selection }: { selection: MusicSelection }
             if (selection.kind === "artist") pickAlbum(into.id ?? null);
             else if (selection.kind === "album" && into.id !== selection.id) navigate(`/music/albums/${encodeURIComponent(albumKey(into.artist, into.album, into.id))}`);
           }}
+        />
+      )}
+      {groupAccess && (
+        <GroupAccessDialog
+          kind="music"
+          sharedIds={tracks.filter((tr) => tr.visibility === "family").map((tr) => tr.id)}
+          privateIds={tracks.filter((tr) => tr.is_owner && tr.visibility === "private").map((tr) => tr.id)}
+          share={async (ids) => { await Promise.all(ids.map((id) => setTrackVisibility(id, "family"))); }}
+          title={heading}
+          onClose={() => setGroupAccess(false)}
+          onSaved={invalidate}
         />
       )}
       {editingAlbum && (

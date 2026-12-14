@@ -164,7 +164,8 @@ export default function PodcastsPage() {
       })()}
 
       <BatchBar
-        selected={visible.filter((f) => selection.has(f.id)).map((f) => ({ id: f.id, label: f.title, isOwner: f.is_owner }))}
+        selected={visible.filter((f) => selection.has(f.id)).map((f) => ({ id: f.id, label: f.title, isOwner: f.is_owner, visibility: f.visibility }))}
+        accessKind="podcast"
         onClear={selection.clear}
         onSetVisibility={async (id, v) => {
           await setFeedVisibility(id, v);

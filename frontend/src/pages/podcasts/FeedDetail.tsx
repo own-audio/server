@@ -23,6 +23,8 @@ import { useServerFeatures } from "../../lib/features";
 import type { PodcastEpisode, PodcastEpisodeTranslation, Visibility } from "../../api/types";
 import { VisibilityField } from "../../components/library/VisibilityField";
 import AudienceList from "../../components/library/AudienceList";
+import GroupAccessDialog from "../../components/library/GroupAccessDialog";
+import { useMyPermissions } from "../../lib/permissions";
 import { cn } from "../../lib/cn";
 import { isMachineTranslatedEpisode } from "../../lib/machineTranslation";
 import { useT, type PlainKey } from "../../i18n";
@@ -375,6 +377,8 @@ export default function FeedDetail({ feedId }: { feedId: string }) {
 
   const [storingAll, setStoringAll] = useState(false);
   const [audienceOpen, setAudienceOpen] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const { isFamilyAdmin } = useMyPermissions();
   const [similarOpen, setSimilarOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -526,7 +530,7 @@ export default function FeedDetail({ feedId }: { feedId: string }) {
             <VisibilityField
               value={feed.visibility}
               disabled={!feed.is_owner || changeVisibility.isPending}
-              onChange={(v) => changeVisibility.mutate(v)}
+              onChange={(v) => (isFamilyAdmin && v === "family" ? setChoosing(true) : changeVisibility.mutate(v))}
             />
           </div>
           {/* On a phone this list would push the episodes a screen down; there it is a sheet
@@ -559,6 +563,20 @@ export default function FeedDetail({ feedId }: { feedId: string }) {
         </div>
       </div>
 
+      {choosing && (
+        <GroupAccessDialog
+          kind="podcast"
+          sharedIds={[]}
+          privateIds={[feedId]}
+          share={async () => { await setFeedVisibility(feedId, "family"); }}
+          title={feed.title}
+          onClose={() => setChoosing(false)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["feed", feedId] });
+            qc.invalidateQueries({ queryKey: ["feeds"] });
+          }}
+        />
+      )}
       {similarOpen && <SimilarShowsDialog feedId={feedId} feedTitle={feed.title} onClose={() => setSimilarOpen(false)} />}
 
       <Dialog open={audienceOpen} onOpenChange={setAudienceOpen}>

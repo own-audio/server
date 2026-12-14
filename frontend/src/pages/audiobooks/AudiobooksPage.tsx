@@ -29,6 +29,7 @@ import IdentifyBookSheet from "./IdentifyBookSheet";
 import AddToCollectionDialog from "./AddToCollectionDialog";
 import { AuthorDetail, AuthorDialog, CollectionDetail, GroupList, SeriesDetail } from "./Organize";
 import { BatchBar } from "../../components/library/BatchBar";
+import GroupAccessDialog from "../../components/library/GroupAccessDialog";
 import { useSelection } from "../../lib/useSelection";
 import type { AudioBook } from "../../api/types";
 import { useT, type PlainKey } from "../../i18n";
@@ -60,6 +61,7 @@ export default function AudiobooksPage() {
   const [filter, setFilter] = useState("");
   const [creatingAuthor, setCreatingAuthor] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [choosingFor, setChoosingFor] = useState<{ id: string; title: string } | null>(null);
   const [identifying, setIdentifying] = useState<AudioBook | null>(null);
   const selection = useSelection();
   const [addingToCollection, setAddingToCollection] = useState(false);
@@ -205,7 +207,7 @@ export default function AudiobooksPage() {
           {b.is_owner && (
             <MenuItem
               icon={b.visibility === "family" ? <UserX /> : <Users />}
-              onSelect={() => visibilityMutation.mutate({ id: b.id, v: b.visibility === "family" ? "private" : "family" })}
+              onSelect={() => (isFamilyAdmin && b.visibility !== "family" ? setChoosingFor(b) : visibilityMutation.mutate({ id: b.id, v: b.visibility === "family" ? "private" : "family" }))}
             >
               {b.visibility === "family" ? t("audiobooks.action.makePrivate") : t("audiobooks.action.shareWithFamily")}
             </MenuItem>
@@ -341,7 +343,8 @@ export default function AudiobooksPage() {
       <BatchBar
         selected={visible
           .filter((b) => selection.has(b.id))
-          .map((b) => ({ id: b.id, label: b.title, isOwner: b.is_owner, canDelete: canDelete(b, isFamilyAdmin) }))}
+          .map((b) => ({ id: b.id, label: b.title, isOwner: b.is_owner, visibility: b.visibility, canDelete: canDelete(b, isFamilyAdmin) }))}
+        accessKind="audiobook"
         onClear={selection.clear}
         extraActions={
           /* Not restricted to books you own: a collection is your own grouping,
@@ -369,6 +372,17 @@ export default function AudiobooksPage() {
     <SectionTheme cloud="book">
       {uploading && <UploadBookDialog />}
       {editing && <EditBookSheet bookId={editing} onClose={() => setEditing(null)} />}
+      {choosingFor && (
+        <GroupAccessDialog
+          kind="audiobook"
+          sharedIds={[]}
+          privateIds={[choosingFor.id]}
+          share={async (ids) => { await Promise.all(ids.map((id) => setBookVisibility(id, "family"))); }}
+          title={choosingFor.title}
+          onClose={() => setChoosingFor(null)}
+          onSaved={() => void qc.invalidateQueries({ queryKey: ["books"] })}
+        />
+      )}
       {creatingAuthor && <AuthorDialog initialName={creatingAuthor} onClose={() => setCreatingAuthor(null)} />}
       {identifying && <IdentifyBookSheet book={identifying} onClose={() => setIdentifying(null)} />}
       {trashingOther && (
