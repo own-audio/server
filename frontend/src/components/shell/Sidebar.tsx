@@ -140,15 +140,17 @@ export default function Sidebar({ forceExpanded = false }: { forceExpanded?: boo
       return false;
     }
   });
+  // Set while rendering rather than in the effect: React re-renders at once instead of
+  // painting the badge for a frame first.
+  if (pathname === "/translate" && !translateSeen) setTranslateSeen(true);
   useEffect(() => {
-    if (pathname !== "/translate" || translateSeen) return;
+    if (pathname !== "/translate") return;
     try {
       localStorage.setItem("own-audio-seen-translate", "1");
     } catch {
-      /* private mode: the badge just stays */
+      /* private mode: the badge comes back on the next visit */
     }
-    setTranslateSeen(true);
-  }, [pathname, translateSeen]);
+  }, [pathname]);
   const { collapsed: stored, toggle } = useSidebar();
   const collapsed = forceExpanded ? false : stored;
 

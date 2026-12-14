@@ -188,7 +188,6 @@ export default function UploadBookDialog() {
             <Button type="button" variant="secondary" size="sm" icon={<FolderOpen className="h-4 w-4" />} onClick={() => folderInput.current?.click()}>{t("audiobooks.upload.chooseFolder")}</Button>
           </div>
           <input ref={fileInput} type="file" multiple hidden accept="audio/*,.m4b,.m4a,.mp3,.flac,.ogg,.opus,.wav,.aac,.jpg,.jpeg,.png,.webp" onChange={(e) => void onPick(e.target.files)} />
-          {/* @ts-expect-error Chromium directory picker */}
           <input ref={folderInput} type="file" multiple hidden webkitdirectory="" onChange={(e) => void onPick(e.target.files)} />
         </div>
 

@@ -60,7 +60,8 @@ export default function GroupAccessDialog({
   };
 
   const [picked, setPicked] = useState<Record<string, boolean>>({});
-  const loaded = members.length > 0 && accesses.every((a) => a.data);
+  // An empty member list is loaded too: an admin alone in the family can still share.
+  const loaded = !!family && accesses.every((a) => a.data);
   const seeded = useRef(false);
   useEffect(() => {
     if (!loaded || seeded.current) return;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* eslint-disable react-refresh/only-export-components -- Radix roots are components; the rule cannot tell from a re-export */
+ 
 import * as DM from "@radix-ui/react-dropdown-menu";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";

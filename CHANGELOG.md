@@ -7,7 +7,40 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
-- Web: a family admin's Share now asks who in the family may listen, instead of sharing with everyone: on an album or artist, a book, a podcast, and for a selection of songs, books or podcasts. A fully shared album or artist gets "Who can hear this". It writes the existing per-member grants for every item; items added to an album or artist later follow each member's default. Members who are not admins share with the whole family as before.
+## [1.0.13] - 2026-12-14
+
+Contract revision 30. API v2 revision 23.
+
+1.0.13-beta.2's code out of beta, with the console's sharing with chosen members and dependency
+updates, five of them `lettre` advisories. No migration since beta.2 (0141 came with it). The
+changes since 1.0.12 are here and in the two betas below; `UPGRADING.md` says what an upgrade does.
+
+### Changed
+
+- Console: a family admin's Share asks who in the family may listen, instead of sharing with
+  everyone: on an album or an artist, a book, a podcast, and for a selection of songs, books or
+  podcasts. A fully shared album or artist gets "Who can hear this". It writes the existing
+  per-member grants (`PUT /api/v1/family/members/{id}/grants`) for every item; songs added to an
+  album or an artist later follow each member's default. Members who are not admins share with the
+  whole family as before.
+- Console: dependencies updated within their major versions (React 19.3, TanStack Query, Radix,
+  Tailwind 4.3, Vite 8.4, axios 1.22).
+
+### Fixed
+
+- Console: an admin alone in the family can save the Share dialog; Save stayed disabled while no
+  other member was listed.
+
+### Security
+
+- `lettre` 0.11.26: SMTP command injection through line breaks in command arguments
+  (RUSTSEC-2026-0669), header injection through custom header names (RUSTSEC-2026-0668), quadratic
+  line-ending conversion (RUSTSEC-2026-0666), and two that do not reach this server
+  (RUSTSEC-2026-0665, `FileTransport`; RUSTSEC-2026-0667, wasm only).
+- `serde_json` 1.0.157 (RUSTSEC-2026-0650 stack overflow on untrusted input, RUSTSEC-2026-0649,
+  RUSTSEC-2026-0659), `rustix` 1.1.6 (RUSTSEC-2026-0486).
+- Console build tools: `cross-spawn`, `minimatch` and `typescript-eslint` advisories (development
+  only; nothing of them reaches the browser).
 
 ## [1.0.13-beta.2] - 2026-12-06
 
