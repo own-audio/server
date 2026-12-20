@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-or-later",
       "identifier": "AGPL-3.0-or-later"
     },
-    "version": "1.30"
+    "version": "1.31"
   },
   "servers": [
     {
@@ -14950,7 +14950,8 @@
           "display_name",
           "role",
           "is_active",
-          "created_at"
+          "created_at",
+          "sign_in_methods"
         ],
         "properties": {
           "id": {
@@ -14982,6 +14983,13 @@
               "string",
               "null"
             ]
+          },
+          "sign_in_methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "How they sign in: any of `password`, `google`, `apple`, `microsoft`. Empty for an account\nmade by a household admin and not claimed yet."
           }
         }
       },
@@ -16756,6 +16764,7 @@
           "trash_bytes_total",
           "registrations",
           "logins",
+          "sign_in_methods",
           "streaming"
         ],
         "properties": {
@@ -16783,6 +16792,9 @@
           },
           "logins": {
             "$ref": "#/components/schemas/WindowCounts"
+          },
+          "sign_in_methods": {
+            "$ref": "#/components/schemas/SignInMethodCounts"
           },
           "streaming": {
             "$ref": "#/components/schemas/StreamingWindows"
@@ -20522,6 +20534,34 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "SignInMethodCounts": {
+        "type": "object",
+        "description": "Accounts per sign-in method. An account with two methods counts under both.",
+        "required": [
+          "password",
+          "google",
+          "apple",
+          "microsoft"
+        ],
+        "properties": {
+          "password": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "google": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "apple": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "microsoft": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

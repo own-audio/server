@@ -7,6 +7,11 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+### Added
+
+- Contract revision 31: `GET /api/v1/users` lists each account's `sign_in_methods` (`password`, `google`,
+  `apple`, `microsoft`) and `GET /api/v1/admin/stats` counts accounts per method, for the admin console.
+
 ## [1.0.13] - 2026-12-14
 
 Contract revision 30. API v2 revision 23.

@@ -123,12 +123,31 @@ pub struct UserWithFamily {
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub family_id: Option<Uuid>,
     pub family_name: Option<String>,
+    /// `auth_identities.provider` values: `local` (password), `google`, `apple`, `microsoft`.
+    pub providers: Vec<String>,
+}
+
+/// Users per sign-in method, for the instance-admin dashboard. One user with two methods is
+/// counted under both; `(local, google, apple, microsoft)`.
+pub async fn sign_in_method_counts(pool: &PgPool) -> anyhow::Result<(i64, i64, i64, i64)> {
+    sqlx::query_as::<_, (i64, i64, i64, i64)>(
+        "SELECT
+            COUNT(*) FILTER (WHERE provider = 'local'),
+            COUNT(*) FILTER (WHERE provider = 'google'),
+            COUNT(*) FILTER (WHERE provider = 'apple'),
+            COUNT(*) FILTER (WHERE provider = 'microsoft')
+         FROM auth_identities",
+    )
+    .fetch_one(pool)
+    .await
+    .context("db: sign-in method counts")
 }
 
 pub async fn list_all_with_family(pool: &PgPool) -> anyhow::Result<Vec<UserWithFamily>> {
     sqlx::query_as::<_, UserWithFamily>(
         "SELECT u.id, u.email, u.display_name, u.role, u.is_active, u.created_at,
-                fm.family_id, f.name AS family_name
+                fm.family_id, f.name AS family_name,
+                ARRAY(SELECT ai.provider FROM auth_identities ai WHERE ai.user_id = u.id ORDER BY ai.provider) AS providers
          FROM users u
          LEFT JOIN family_members fm ON fm.user_id = u.id
          LEFT JOIN families f ON f.id = fm.family_id

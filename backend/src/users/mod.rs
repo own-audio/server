@@ -84,6 +84,9 @@ pub struct AdminUserResponse {
     pub created_at: String,
     pub family_id: Option<String>,
     pub family_name: Option<String>,
+    /// How they sign in: any of `password`, `google`, `apple`, `microsoft`. Empty for an account
+    /// made by a household admin and not claimed yet.
+    pub sign_in_methods: Vec<String>,
 }
 
 // ── Router ────────────────────────────────────────────────────────────────
@@ -132,6 +135,11 @@ async fn list_users(
                 created_at: u.created_at.to_rfc3339(),
                 family_id: u.family_id.map(|id| id.to_string()),
                 family_name: u.family_name,
+                sign_in_methods: u
+                    .providers
+                    .into_iter()
+                    .map(|p| if p == "local" { "password".to_string() } else { p })
+                    .collect(),
             })
             .collect(),
     ))

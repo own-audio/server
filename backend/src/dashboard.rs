@@ -58,6 +58,15 @@ pub struct DashboardStorage {
     pub total_bytes: i64,
 }
 
+/// Accounts per sign-in method. An account with two methods counts under both.
+#[derive(Serialize, ToSchema)]
+pub struct SignInMethodCounts {
+    pub password: i64,
+    pub google: i64,
+    pub apple: i64,
+    pub microsoft: i64,
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct DashboardResponse {
     pub users_total: i64,
@@ -67,6 +76,7 @@ pub struct DashboardResponse {
     pub trash_bytes_total: i64,
     pub registrations: WindowCounts,
     pub logins: WindowCounts,
+    pub sign_in_methods: SignInMethodCounts,
     pub streaming: StreamingWindows,
 }
 
@@ -91,6 +101,8 @@ async fn get_dashboard(
     let trash = db::trash::family_stats(state.db()).await.map_err(AuthError::Internal)?;
     let registrations = db::users::registration_counts(state.db()).await.map_err(AuthError::Internal)?;
     let logins = db::sessions::login_counts(state.db()).await.map_err(AuthError::Internal)?;
+    let (password, google, apple, microsoft) =
+        db::users::sign_in_method_counts(state.db()).await.map_err(AuthError::Internal)?;
     let (s1, s7, s30) = db::stats::streaming_totals(state.db()).await.map_err(AuthError::Internal)?;
 
     Ok(Json(DashboardResponse {
@@ -106,6 +118,7 @@ async fn get_dashboard(
         trash_bytes_total: trash.iter().map(|t| t.trashed_bytes).sum(),
         registrations: registrations.into(),
         logins: logins.into(),
+        sign_in_methods: SignInMethodCounts { password, google, apple, microsoft },
         streaming: StreamingWindows {
             d1: s1.into(),
             d7: s7.into(),
