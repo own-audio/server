@@ -7,6 +7,12 @@ semver. Each release states the **API contract revision** it serves
 
 ## [Unreleased]
 
+## [1.0.14] - 2026-12-20
+
+Contract revision 31. API v2 revision 23.
+
+The admin console can show how each account signs in.
+
 ### Added
 
 - Contract revision 31: `GET /api/v1/users` lists each account's `sign_in_methods` (`password`, `google`,
